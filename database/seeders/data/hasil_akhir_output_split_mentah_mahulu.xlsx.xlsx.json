@@ -1,0 +1,297 @@
+[
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "SLB Negeri Long Bagun",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "SLB Negeri Long Bagun",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "BAJU SERAGAM SMP - PENDEK - M",
+        "qty": 1
+      },
+      {
+        "nama": "BAJU SERAGAM SMP - PENDEK - L",
+        "qty": 1
+      },
+      {
+        "nama": "CELANA SMP - PANJANG - M",
+        "qty": 1
+      },
+      {
+        "nama": "CELANA SMP - PANJANG - L",
+        "qty": 1
+      },
+      {
+        "nama": "RANSEL SEKOLAH - PRIA",
+        "qty": 2
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 36",
+        "qty": 1
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 37",
+        "qty": 1
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "SLB Negeri Long Bagun",
+    "jenis_sekolah": "SMA",
+    "barang": [
+      {
+        "nama": "BAJU SERAGAM SMA - PRIA - PENDEK - M",
+        "qty": 1
+      },
+      {
+        "nama": "BAJU SERAGAM SMA - PRIA - PENDEK - L",
+        "qty": 1
+      },
+      {
+        "nama": "BAJU SERAGAM SMA - WANITA - PENDEK - M",
+        "qty": 1
+      },
+      {
+        "nama": "CELANA SMA - PANJANG - M",
+        "qty": 1
+      },
+      {
+        "nama": "CELANA SMA - PANJANG - L",
+        "qty": 1
+      },
+      {
+        "nama": "ROK SMA - PENDEK - M",
+        "qty": 1
+      },
+      {
+        "nama": "RANSEL SEKOLAH - PRIA",
+        "qty": 3
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 36",
+        "qty": 2
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 38",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN MAHAKAM ULU",
+    "sekolah": "",
+    "jenis_sekolah": "SMA",
+    "barang": []
+  }
+]

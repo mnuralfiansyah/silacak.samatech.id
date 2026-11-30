@@ -1,0 +1,44 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('media', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('mediable_id');
+            $table->string('mediable_type');
+            $table->string('collection')->nullable()->default('images');
+            $table->string('disk')->default('public');
+            $table->string('path');
+            $table->string('original_name')->nullable();
+            $table->string('mime_type')->nullable();
+            $table->unsignedBigInteger('size')->nullable();
+
+            // Audit fields
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->unsignedBigInteger('last_updated_by')->nullable();
+            $table->unsignedBigInteger('deleted_by')->nullable();
+
+            $table->timestamps();
+            $table->softDeletes();
+
+            $table->index(['mediable_type', 'mediable_id']);
+            $table->index('collection');
+
+            $table->foreign('created_by')->nullable()->references('id')->on('users')->onDelete('set null');
+            $table->foreign('last_updated_by')->nullable()->references('id')->on('users')->onDelete('set null');
+            $table->foreign('deleted_by')->nullable()->references('id')->on('users')->onDelete('set null');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('media');
+    }
+};
+

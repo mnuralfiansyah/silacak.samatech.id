@@ -1,0 +1,2787 @@
+{
+  "sumber": "storage/app/exports/9 sekolah - revisi.xlsx",
+  "keterangan": "Angka kolom TERKIRIM dari file revisi dipakai sebagai qty pengeluaran barang yang sah pada surat jalan customer. Kolom PO disertakan hanya untuk verifikasi.",
+  "sekolah": [
+    {
+      "label_excel": "SMKS MEDIKA SAMARINDA",
+      "customer_id": 160,
+      "nama_customer": "SMKS Medika Samarinda",
+      "total_po": 2952,
+      "total_terkirim": 2584,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 6,
+          "terkirim": 6
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 45,
+          "terkirim": 45
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 46,
+          "terkirim": 46
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 31,
+          "terkirim": 31
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 14,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 99,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 72,
+          "terkirim": 72
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 34,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 9,
+          "terkirim": 9
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 2,
+          "terkirim": 2
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 38,
+          "terkirim": 38
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 82,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 36,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 9,
+          "terkirim": 9
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 18,
+          "terkirim": 18
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 82,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 48,
+          "terkirim": 48
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 23,
+          "terkirim": 23
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 8,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 8,
+          "terkirim": 8
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 41,
+          "terkirim": 41
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 60,
+          "terkirim": 60
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 82,
+          "terkirim": 82
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 79,
+          "terkirim": 79
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 45,
+          "terkirim": 45
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 34,
+          "terkirim": 34
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 18,
+          "terkirim": 18
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 9,
+          "terkirim": 9
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 369,
+          "terkirim": 369
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 369,
+          "terkirim": 369
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 257,
+          "terkirim": 257
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 112,
+          "terkirim": 112
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 369,
+          "terkirim": 369
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 369,
+          "terkirim": 369
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKN 20 SAMARINDA",
+      "customer_id": 56,
+      "nama_customer": "SMK Negeri 20 Samarinda",
+      "total_po": 3152,
+      "total_terkirim": 2775,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 6,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 16,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 92,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 162,
+          "terkirim": 162
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 85,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 20,
+          "terkirim": 20
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 6,
+          "terkirim": 6
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 4,
+          "terkirim": 4
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 8,
+          "terkirim": 8
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 41,
+          "terkirim": 41
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 99,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 60,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 17,
+          "terkirim": 17
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 4,
+          "terkirim": 4
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 12,
+          "terkirim": 12
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 38,
+          "terkirim": 33
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 47,
+          "terkirim": 47
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 43,
+          "terkirim": 43
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 6,
+          "terkirim": 5
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 24,
+          "terkirim": 24
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 38,
+          "terkirim": 38
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 58,
+          "terkirim": 58
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 84,
+          "terkirim": 84
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 77,
+          "terkirim": 77
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 67,
+          "terkirim": 67
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 29,
+          "terkirim": 29
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 11,
+          "terkirim": 11
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 6,
+          "terkirim": 6
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 394,
+          "terkirim": 394
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 394,
+          "terkirim": 394
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 251,
+          "terkirim": 251
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 143,
+          "terkirim": 137
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 394,
+          "terkirim": 394
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 394,
+          "terkirim": 394
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKN 2 SAMARINDA",
+      "customer_id": 52,
+      "nama_customer": "SMK Negeri 2 Samarinda",
+      "total_po": 4496,
+      "total_terkirim": 3834,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 80,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 196,
+          "terkirim": 196
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 168,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 70,
+          "terkirim": 70
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 32,
+          "terkirim": 32
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 8,
+          "terkirim": 8
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 68,
+          "terkirim": 68
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 182,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 162,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 62,
+          "terkirim": 62
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 23,
+          "terkirim": 23
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 8,
+          "terkirim": 8
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 2,
+          "terkirim": 2
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 15,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 14,
+          "terkirim": 14
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 9,
+          "terkirim": 9
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 6,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 28,
+          "terkirim": 28
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 42,
+          "terkirim": 42
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 96,
+          "terkirim": 96
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 101,
+          "terkirim": 101
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 129,
+          "terkirim": 129
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 110,
+          "terkirim": 110
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 56,
+          "terkirim": 56
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 562,
+          "terkirim": 562
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 562,
+          "terkirim": 562
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 517,
+          "terkirim": 517
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 45,
+          "terkirim": 0
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 562,
+          "terkirim": 562
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 562,
+          "terkirim": 562
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKN 4 SAMARINDA",
+      "customer_id": 61,
+      "nama_customer": "SMK Negeri 4 Samarinda",
+      "total_po": 2568,
+      "total_terkirim": 1981,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 101,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 136,
+          "terkirim": 136
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 51,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 22,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 33,
+          "terkirim": 33
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 73,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 27,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 10,
+          "terkirim": 10
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 68,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 63,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 24,
+          "terkirim": 24
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 12,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 77,
+          "terkirim": 77
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 61,
+          "terkirim": 61
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 63,
+          "terkirim": 63
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 47,
+          "terkirim": 47
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 26,
+          "terkirim": 26
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 27,
+          "terkirim": 27
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 15,
+          "terkirim": 15
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 321,
+          "terkirim": 321
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 321,
+          "terkirim": 321
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 156,
+          "terkirim": 156
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 165,
+          "terkirim": 0
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 321,
+          "terkirim": 321
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 321,
+          "terkirim": 321
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKN 15 SAMARINDA",
+      "customer_id": 47,
+      "nama_customer": "SMK Negeri 15 Samarinda",
+      "total_po": 4080,
+      "total_terkirim": 3641,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 7,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 107,
+          "terkirim": 107
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 211,
+          "terkirim": 211
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 129,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 35,
+          "terkirim": 35
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 19,
+          "terkirim": 19
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 2,
+          "terkirim": 2
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 40,
+          "terkirim": 40
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 123,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 92,
+          "terkirim": 2
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 27,
+          "terkirim": 27
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 15,
+          "terkirim": 15
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 2,
+          "terkirim": 2
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 67,
+          "terkirim": 67
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 88,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 37,
+          "terkirim": 37
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 8,
+          "terkirim": 8
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 4,
+          "terkirim": 4
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 38,
+          "terkirim": 38
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 64,
+          "terkirim": 64
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 76,
+          "terkirim": 76
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 96,
+          "terkirim": 96
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 94,
+          "terkirim": 94
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 69,
+          "terkirim": 69
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 46,
+          "terkirim": 46
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 23,
+          "terkirim": 23
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 4,
+          "terkirim": 4
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 510,
+          "terkirim": 510
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 510,
+          "terkirim": 510
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 303,
+          "terkirim": 303
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 207,
+          "terkirim": 207
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 510,
+          "terkirim": 510
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 510,
+          "terkirim": 510
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKS TI LABBAIKA",
+      "customer_id": 197,
+      "nama_customer": "SMKS TI Labbaika",
+      "total_po": 1304,
+      "total_terkirim": 652,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 24,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 27,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 11,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 28,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 34,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 19,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 19,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 29,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 12,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 20,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 34,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 22,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 7,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 18,
+          "terkirim": 18
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 16,
+          "terkirim": 16
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 31,
+          "terkirim": 31
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 31,
+          "terkirim": 31
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 22,
+          "terkirim": 22
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 18,
+          "terkirim": 18
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 13,
+          "terkirim": 13
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 10,
+          "terkirim": 10
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 4,
+          "terkirim": 4
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 163,
+          "terkirim": 163
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 163,
+          "terkirim": 0
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 74,
+          "terkirim": 0
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 89,
+          "terkirim": 0
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 163,
+          "terkirim": 163
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 163,
+          "terkirim": 163
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKS ISTIQOMAH MUHAMMADIYAH 4 SAMARINDA",
+      "customer_id": 147,
+      "nama_customer": "SMKS Istiqomah Muhammadiyah 4 Samarinda",
+      "total_po": 1752,
+      "total_terkirim": 876,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 21,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 30,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 18,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 10,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 20,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 52,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 44,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 7,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 4,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 31,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 72,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 58,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 18,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 5,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 8,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 10,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 5,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 8,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 4,
+          "terkirim": 4
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 9,
+          "terkirim": 9
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 15,
+          "terkirim": 15
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 37,
+          "terkirim": 37
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 39,
+          "terkirim": 39
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 64,
+          "terkirim": 64
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 24,
+          "terkirim": 24
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 16,
+          "terkirim": 16
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 11,
+          "terkirim": 11
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 219,
+          "terkirim": 219
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 219,
+          "terkirim": 0
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 195,
+          "terkirim": 0
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 24,
+          "terkirim": 0
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 219,
+          "terkirim": 219
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 219,
+          "terkirim": 219
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKN 7 SAMARINDA",
+      "customer_id": 67,
+      "nama_customer": "SMK NEGERI 7 SAMARINDA",
+      "total_po": 2304,
+      "total_terkirim": 1152,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 8,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 12,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 10,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 3,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 18,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 97,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 82,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 30,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 8,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 9,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 6,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 5,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 61,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 62,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 33,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 11,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 8,
+          "terkirim": 0
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 7,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 1,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 14,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 45,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 28,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 9,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 2,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 8,
+          "terkirim": 8
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 25,
+          "terkirim": 25
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 29,
+          "terkirim": 29
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 50,
+          "terkirim": 50
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 49,
+          "terkirim": 49
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 51,
+          "terkirim": 51
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 41,
+          "terkirim": 41
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 32,
+          "terkirim": 32
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 288,
+          "terkirim": 288
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 288,
+          "terkirim": 0
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 199,
+          "terkirim": 0
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 89,
+          "terkirim": 0
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 288,
+          "terkirim": 288
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 288,
+          "terkirim": 288
+        }
+      ]
+    },
+    {
+      "label_excel": "SMKN 8 SAMARINDA",
+      "customer_id": 69,
+      "nama_customer": "SMK Negeri 8 Samarinda",
+      "total_po": 3000,
+      "total_terkirim": 2438,
+      "items": [
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XS",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. S",
+          "po": 20,
+          "terkirim": 0
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. M",
+          "po": 95,
+          "terkirim": 40
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. L",
+          "po": 145,
+          "terkirim": 145
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XL",
+          "po": 86,
+          "terkirim": 18
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. XXL",
+          "po": 19,
+          "terkirim": 19
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 3XL",
+          "po": 5,
+          "terkirim": 5
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 4XL",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "BAJU SMK - PANJANG - UK. 5XL",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XS",
+          "po": 2,
+          "terkirim": 2
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. S",
+          "po": 4,
+          "terkirim": 4
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. M",
+          "po": 21,
+          "terkirim": 21
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. L",
+          "po": 61,
+          "terkirim": 18
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XL",
+          "po": 45,
+          "terkirim": 4
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. XXL",
+          "po": 12,
+          "terkirim": 12
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 3XL",
+          "po": 6,
+          "terkirim": 6
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 4XL",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "CELANA SMK - PANJANG - UK. 5XL",
+          "po": 2,
+          "terkirim": 2
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XS",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. S",
+          "po": 13,
+          "terkirim": 13
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. M",
+          "po": 53,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. L",
+          "po": 83,
+          "terkirim": 27
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XL",
+          "po": 49,
+          "terkirim": 49
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. XXL",
+          "po": 20,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 3XL",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PANJANG - UK. 5XL",
+          "po": 1,
+          "terkirim": 1
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XS",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. S",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. M",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. L",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. XXL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 3XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 4XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "ROK SMK - PENDEK - UK. 5XL",
+          "po": 0,
+          "terkirim": 0
+        },
+        {
+          "barang": "SEPATU - UK. 37",
+          "po": 36,
+          "terkirim": 36
+        },
+        {
+          "barang": "SEPATU - UK. 38",
+          "po": 45,
+          "terkirim": 45
+        },
+        {
+          "barang": "SEPATU - UK. 39",
+          "po": 87,
+          "terkirim": 87
+        },
+        {
+          "barang": "SEPATU - UK. 40",
+          "po": 69,
+          "terkirim": 69
+        },
+        {
+          "barang": "SEPATU - UK. 41",
+          "po": 76,
+          "terkirim": 76
+        },
+        {
+          "barang": "SEPATU - UK. 42",
+          "po": 33,
+          "terkirim": 33
+        },
+        {
+          "barang": "SEPATU - UK. 43",
+          "po": 20,
+          "terkirim": 20
+        },
+        {
+          "barang": "SEPATU - UK. 44",
+          "po": 6,
+          "terkirim": 6
+        },
+        {
+          "barang": "SEPATU - UK. 45",
+          "po": 3,
+          "terkirim": 3
+        },
+        {
+          "barang": "TAS SEKOLAH",
+          "po": 375,
+          "terkirim": 375
+        },
+        {
+          "barang": "DASI SMK",
+          "po": 375,
+          "terkirim": 375
+        },
+        {
+          "barang": "TOPI SMK",
+          "po": 169,
+          "terkirim": 169
+        },
+        {
+          "barang": "JILBAB SMK",
+          "po": 206,
+          "terkirim": 0
+        },
+        {
+          "barang": "SABUK SMK",
+          "po": 375,
+          "terkirim": 375
+        },
+        {
+          "barang": "KAOS KAKI SMK",
+          "po": 375,
+          "terkirim": 375
+        }
+      ]
+    }
+  ]
+}

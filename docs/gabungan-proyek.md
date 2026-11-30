@@ -1,0 +1,99 @@
+# Branch gabungan: satu aplikasi untuk semua proyek
+
+Dulu setiap proyek punya branch dan server sendiri. Di branch `gabungan` semua proyek
+memakai satu kode, satu database, dan satu domain. Basis kode diambil dari `intergate`.
+
+## Cara kerja
+
+- Tabel `proyeks` menyimpan identitas proyek: kode (nama branch lama), nama aplikasi,
+  perusahaan, alamat, telepon, kop surat, penanda tangan, nomor kontrak BAST, status,
+  `tanggal_mulai` (wajib) dan `tanggal_selesai` (boleh kosong).
+- Semua setting perusahaan (`app_name`, `company_name`, `kop_surat`, dll.) dibaca dari
+  proyek. `Setting::companyName()` dan `Perusahaan::current()` tetap dipakai, jadi file
+  cetak (`pdf.blade.php`, `cetak*.blade.php`) tidak berubah.
+- Kolom `proyek_id` ada di tabel master dan transaksi. Trait `BelongsToProyek` menyaring
+  query ke proyek aktif dan mengisi `proyek_id` untuk data baru. Penyaringan penyedia
+  (`BelongsToPenyedia`) tetap berjalan di dalam proyek.
+- `App\Support\ProyekAktif` menentukan proyek aktif:
+  - akun dengan `users.proyek_id` terisi selalu di proyeknya (tampilan sama seperti branch lama);
+  - superadmin tanpa `proyek_id` memilih proyek di navbar (disimpan di sesi). Tanpa pilihan
+    berarti mode **Semua Proyek**: hanya Dashboard gabungan, Kelola Proyek, dan User;
+  - bila baru ada satu proyek, semua akun langsung masuk ke proyek itu.
+- Nomor dokumen (CO, PO, SJC, dll.) unik per proyek (`ProyekAktif::unique()`).
+- Tabel `id_lama` disiapkan untuk memetakan id lama ke id baru saat data proyek lain diimpor.
+
+## Pembaruan server
+
+```sh
+php artisan migrate --force
+php artisan optimize:clear
+```
+
+Migrasi `2026_11_17_000001_create_proyeks_table` menjadikan database yang sedang berjalan
+sebagai proyek pertama. Kode proyek diambil dari `PROYEK_KODE` di `.env`, atau dari nama
+aplikasi bila kosong. Akun superadmin menjadi superadmin semua proyek; akun lain menjadi
+milik proyek pertama.
+
+## Impor proyek dari database lama
+
+Data tiap proyek (satu branch = satu database) dipindah dengan perintah `proyek:impor`.
+Contoh untuk intergate, dengan database lama bernama `intergate` di server MySQL yang sama:
+
+```sh
+# 0. Database gabungan baru (sekali saja). PROYEK_KODE membuat proyek pertama bernama intergate.
+PROYEK_KODE=intergate php artisan migrate --force
+
+# 1. Simulasi: semua langkah dijalankan lalu dibatalkan. Baca laporannya.
+php artisan proyek:impor intergate --uji
+
+# 2. Impor sungguhan, lalu unduh foto dari https://intergate.samatech.id/storage/...
+php artisan proyek:impor intergate
+
+# Ulangi unduhan foto yang gagal (aman diulang; file yang sudah ada dilewati).
+php artisan proyek:impor intergate --hanya-file
+```
+
+Opsi lain: `--sumber-database=`, `--sumber-host=`, `--sumber-username=`, `--sumber-password=`,
+`--url-file=`, `--tanpa-file`, `--force` (tanpa konfirmasi).
+
+Yang dilakukan:
+
+- Sebelum menulis apa pun, perintah memeriksa:
+  - migrasi database lama sama dengan branch gabungan;
+  - semua kolomnya ada di database gabungan;
+  - proyek belum pernah diimpor dan belum berisi data;
+  - tidak ada email atau username yang bentrok.
+- Semua penulisan berada dalam satu transaksi. Bila gagal di tengah, tidak ada yang tersimpan.
+- Semua baris mendapat id baru, dan pasangan id lama dengan id baru dicatat di `id_lama`. Yang diterjemahkan:
+  - semua foreign key;
+  - rujukan tanpa constraint (`basts.penyedia_id`, `siswas.id_sekolah`);
+  - kolom morph (`media`, `audits`, `stok_barangs.ref_*`, `model_has_roles`);
+  - rujukan ke baris di tabel yang sama (`parent_id`, `gabung_ke_id`).
+- Username akun proyek diberi awalan kode, misalnya `admin` menjadi `intergate_admin`.
+  Akun sekolah (punya `customer_id` atau role `sekolah`) tidak diubah, karena sedang dipakai. Password tetap.
+- Superadmin dari database lama menjadi superadmin proyek itu saja, bukan superadmin semua proyek.
+- Setting perusahaan (nama aplikasi, perusahaan, penandatangan, nomor kontrak, kop) menjadi identitas proyek.
+  Tanggal mulai diambil dari order pertama. Keduanya bisa diubah di Kelola Proyek.
+- Role:
+  - Wilayah, permission, task, dan role bawaan (`superadmin`, `sekolah`, `kurir`) dipakai bersama.
+  - Role lain milik proyek. Bila namanya sudah dipakai proyek lain, role dibuat dengan awalan kode proyek.
+- Tidak ikut diimpor: sesi, cache, antrean, notifikasi belum dibaca, dan `report_stok_pos` (dihitung ulang).
+- File:
+  - Foto dan dokumen di disk `public` diunduh dari `{url}/storage/{path}`.
+  - File di disk private (lampiran catatan verifikasi sekolah, bukti terima) tidak bisa diunduh lewat URL.
+    Salin folder `storage/app/private` dari server lama.
+
+Superadmin semua proyek adalah akun dengan `proyek_id` kosong dan role `superadmin`.
+
+## Tes
+
+Tes perlu MySQL (beberapa migrasi lama tidak jalan di SQLite):
+
+```sh
+DB_CONNECTION=mysql DB_DATABASE=silacak_testing php artisan test
+```
+
+`tests/Feature/GabunganProyekTest.php` menguji pemisahan data, mode Semua Proyek,
+setting per proyek, menu, Kelola Proyek, dan nomor dokumen per proyek.
+`tests/Feature/ImporProyekTest.php` membuat database sumber contoh dan menguji impor,
+mode uji, penerjemahan id, awalan username, unduhan foto, dan penolakan impor ganda.

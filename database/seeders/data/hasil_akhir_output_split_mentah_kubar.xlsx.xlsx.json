@@ -1,0 +1,134 @@
+[
+  {
+    "kabupaten": ": KABUPATEN KUTAI BARAT",
+    "sekolah": "SLBN Kutai Barat",
+    "jenis_sekolah": "SD",
+    "barang": []
+  },
+  {
+    "kabupaten": ": KABUPATEN KUTAI BARAT",
+    "sekolah": "SLBN Kutai Barat",
+    "jenis_sekolah": "SMP",
+    "barang": [
+      {
+        "nama": "BAJU SERAGAM SMP - PENDEK - M",
+        "qty": 14
+      },
+      {
+        "nama": "BAJU SERAGAM SMP - PENDEK - L",
+        "qty": 6
+      },
+      {
+        "nama": "BAJU SERAGAM SMP - PENDEK - XL",
+        "qty": 1
+      },
+      {
+        "nama": "CELANA SMP - PANJANG - M",
+        "qty": 5
+      },
+      {
+        "nama": "CELANA SMP - PANJANG - L",
+        "qty": 7
+      },
+      {
+        "nama": "CELANA SMP - PANJANG - XL",
+        "qty": 1
+      },
+      {
+        "nama": "ROK SMP - PANJANG - M",
+        "qty": 8
+      },
+      {
+        "nama": "JILBAB SMP",
+        "qty": 1
+      },
+      {
+        "nama": "RANSEL SEKOLAH - PRIA",
+        "qty": 21
+      },
+      {
+        "nama": "SEPATU - PRIA - UK <33",
+        "qty": 2
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 36",
+        "qty": 1
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 37",
+        "qty": 4
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 38",
+        "qty": 8
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 3
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 40",
+        "qty": 1
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 42",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "kabupaten": ": KABUPATEN KUTAI BARAT",
+    "sekolah": "SLBN Kutai Barat",
+    "jenis_sekolah": "SMA",
+    "barang": [
+      {
+        "nama": "BAJU SERAGAM SMA - PRIA - PENDEK - L",
+        "qty": 1
+      },
+      {
+        "nama": "BAJU SERAGAM SMA - PRIA - PENDEK - XL",
+        "qty": 1
+      },
+      {
+        "nama": "BAJU SERAGAM SMA - PRIA - PENDEK - 2XL",
+        "qty": 1
+      },
+      {
+        "nama": "BAJU SERAGAM SMA - WANITA - PENDEK - L",
+        "qty": 2
+      },
+      {
+        "nama": "CELANA SMA - PANJANG - L",
+        "qty": 1
+      },
+      {
+        "nama": "CELANA SMA - PANJANG - XL",
+        "qty": 2
+      },
+      {
+        "nama": "ROK SMA - PANJANG - L",
+        "qty": 2
+      },
+      {
+        "nama": "RANSEL SEKOLAH - PRIA",
+        "qty": 5
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 38",
+        "qty": 2
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 39",
+        "qty": 1
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 40",
+        "qty": 1
+      },
+      {
+        "nama": "SEPATU - PRIA - UK 41",
+        "qty": 1
+      }
+    ]
+  }
+]
