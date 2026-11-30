@@ -11,7 +11,9 @@ trait HasAudit
      */
     protected static function bootHasAudit()
     {
-        static::observe(AuditObserver::class);
+        // Laravel 13 melarang membuat instance model selama model masih booting,
+        // sedangkan observe() membuat instance. Daftarkan observer setelah boot selesai.
+        static::whenBooted(fn () => static::observe(AuditObserver::class));
     }
 
     /**

@@ -26,7 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', \App\Http\Middleware\PastikanProyekDipilih::class);
 
 
-        $middleware->validateCsrfTokens(except: [
+        // Laravel 13: validateCsrfTokens() kini alias usang dari preventRequestForgery().
+        $middleware->preventRequestForgery(except: [
             // daftar route yang mau dikecualikan dari CSRF
             '/logout',
         ]);

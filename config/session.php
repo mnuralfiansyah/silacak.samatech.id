@@ -214,4 +214,24 @@ return [
 
     'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Session Serialization
+    |--------------------------------------------------------------------------
+    |
+    | This value controls the serialization strategy for session data.
+    | Setting this to "php" allows the storage of PHP objects in the session
+    | but can make an application vulnerable to "gadget chain" serialization
+    | attacks if the APP_KEY is leaked.
+    |
+    | Tetap "php" (perilaku Laravel 12) supaya sesi yang sedang aktif tidak
+    | hangus saat upgrade. Mengganti ke "json" membuat semua pengguna dan
+    | kurir harus login / memasukkan PIN ulang satu kali.
+    |
+    | Supported: "json", "php"
+    |
+    */
+
+    'serialization' => env('SESSION_SERIALIZATION', 'php'),
+
 ];

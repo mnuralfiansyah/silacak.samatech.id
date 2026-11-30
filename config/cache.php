@@ -105,4 +105,21 @@ return [
 
     'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Serializable Classes
+    |--------------------------------------------------------------------------
+    |
+    | This value determines the classes that can be unserialized from cache
+    | storage. By default, no PHP classes will be unserialized from your
+    | cache to prevent gadget chain attacks if your APP_KEY is leaked.
+    |
+    | Aplikasi ini hanya menyimpan array dan nilai skalar di cache (termasuk
+    | cache spatie/laravel-permission). Kalau nanti perlu menyimpan objek,
+    | daftarkan class-nya di sini, misalnya [App\Data\Contoh::class].
+    |
+    */
+
+    'serializable_classes' => false,
+
 ];
