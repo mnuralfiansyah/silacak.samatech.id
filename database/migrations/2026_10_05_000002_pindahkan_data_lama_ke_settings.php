@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     private const DATA_LAMA = [
-        Setting::KEY_APP_NAME => 'INTERGATE',
+        Setting::KEY_APP_NAME => 'SILACAK',
         Setting::KEY_SIGNER_NAME => 'Singgih Rahardjo',
         Setting::KEY_SIGNER_TITLE => 'Direktur',
         Setting::KEY_CONTRACT_NUMBER => '000.3.2/033/SPK/SRGM/DISDIKBUD.IV/2026',

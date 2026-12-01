@@ -51,7 +51,7 @@ class SettingPerusahaanTest extends TestCase
 
     public function test_migrate_memindahkan_data_lama_dari_kode_ke_setting(): void
     {
-        $this->assertSame('INTERGATE', Setting::appName());
+        $this->assertSame('SILACAK', Setting::appName());
         $this->assertSame('Singgih Rahardjo', Setting::signerName());
         $this->assertSame('Direktur', Setting::signerTitle());
         $this->assertSame('000.3.2/033/SPK/SRGM/DISDIKBUD.IV/2026', Setting::contractNumber());
@@ -85,7 +85,7 @@ class SettingPerusahaanTest extends TestCase
 
         $this->migrasiDataLama()->up();
 
-        $this->assertSame('INTERGATE', Setting::appName());
+        $this->assertSame('SILACAK', Setting::appName());
         $this->assertSame(1, Setting::query()->where('nama_setting', Setting::KEY_APP_NAME)->count());
     }
 
