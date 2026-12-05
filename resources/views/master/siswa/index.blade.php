@@ -26,12 +26,7 @@
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h3 class="card-title">Daftar Siswa</h3>
                         <div class="d-flex align-items-center">
-                            <a href="{{ route('siswas.template') }}" class="btn btn-outline-secondary btn-sm mr-2">
-                                <i class="fas fa-file-download"></i> Template
-                            </a>
-                            <a href="{{ route('siswas.import') }}" class="btn btn-warning btn-sm mr-2">
-                                <i class="fas fa-file-upload"></i> Import
-                            </a>
+                            @include('master._tombol_import', ['rute' => 'siswas'])
                             <a href="{{ route('siswas.export', request()->query()) }}" class="btn btn-success btn-sm mr-2">
                                 <i class="fas fa-file-excel"></i> Export Excel
                             </a>

@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ImportExcel;
+use App\Imports\Master\VendorImport;
 use App\Models\Vendor;
 use App\Exports\VendorsExport;
-use App\Exports\VendorTemplateExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -13,6 +14,18 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class VendorController extends Controller
 {
+    use ImportExcel;
+
+    protected function kelasImport(): string
+    {
+        return VendorImport::class;
+    }
+
+    protected function ruteImport(): string
+    {
+        return 'vendors';
+    }
+
 
 
 
@@ -34,14 +47,6 @@ class VendorController extends Controller
     public function export(Request $request)
     {
         return Excel::download(new VendorsExport($request), 'vendors.xlsx');
-    }
-
-    /**
-     * Download template import vendor.
-     */
-    public function template()
-    {
-        return (new VendorTemplateExport())->download('template_vendor.xlsx');
     }
 
 

@@ -34,6 +34,7 @@
                                 <i class="fas fa-list"></i> Daftar Sekolah
                             </h3>
                             <div class="card-tools d-flex align-items-center gap-1">
+                                @include('master._tombol_import', ['rute' => 'customers'])
                                 <a href="{{ route('customers.export', request()->query()) }}" class="btn btn-success btn-sm mr-2">
                                     <i class="fas fa-file-excel"></i> Export Excel
                                 </a>

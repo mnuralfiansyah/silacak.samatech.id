@@ -426,6 +426,30 @@ Route::prefix('qr')->middleware(['auth'])->group(function () {
 
 // MASTER DATA ROUTES
 Route::prefix('master')->middleware(['auth'])->group(function () {
+    // Import Excel + template untuk master data (App\Http\Controllers\Concerns\ImportExcel).
+    // Didaftarkan sebelum Route::resource supaya "x/import" tidak tertangkap sebagai "x/{id}".
+    foreach ([
+        'kategori_barangs' => KategoriBarangController::class,
+        'vendors' => VendorController::class,
+        'ekspedisis' => EkspedisiController::class,
+        'kurirs' => KurirController::class,
+        'customers' => CustomerController::class,
+        'siswas' => SiswaController::class,
+        'gudangs' => GudangController::class,
+        'kotas' => KotaController::class,
+        'kecamatans' => KecamatanController::class,
+    ] as $master => $controller) {
+        Route::get("{$master}/template", [$controller, 'template'])
+            ->name("{$master}.template")
+            ->middleware("permission:view.{$master}");
+        Route::get("{$master}/import", [$controller, 'importForm'])
+            ->name("{$master}.import")
+            ->middleware("permission:create.{$master}");
+        Route::post("{$master}/import", [$controller, 'importSubmit'])
+            ->name("{$master}.import.submit")
+            ->middleware("permission:create.{$master}");
+    }
+
     // Barang
     Route::get('barangs/export', [BarangController::class, 'export'])
         ->name('barangs.export')
@@ -452,9 +476,6 @@ Route::prefix('master')->middleware(['auth'])->group(function () {
     // Vendor
     Route::get('vendors/export', [VendorController::class, 'export'])
         ->name('vendors.export')
-        ->middleware('permission:view.vendors');
-    Route::get('vendors/template', [VendorController::class, 'template'])
-        ->name('vendors.template')
         ->middleware('permission:view.vendors');
     Route::resource('vendors', VendorController::class)->middleware('permission:view.vendors,create.vendors,edit.vendors,delete.vendors');
 
@@ -557,15 +578,6 @@ Route::prefix('master')->middleware(['auth'])->group(function () {
     Route::get('siswas/export', [SiswaController::class, 'export'])
         ->name('siswas.export')
         ->middleware('permission:view.siswas');
-    Route::get('siswas/template', [SiswaController::class, 'template'])
-        ->name('siswas.template')
-        ->middleware('permission:view.siswas');
-    Route::get('siswas/import', [SiswaController::class, 'importForm'])
-        ->name('siswas.import')
-        ->middleware('permission:view.siswas');
-    Route::post('siswas/import', [SiswaController::class, 'importSubmit'])
-        ->name('siswas.import.submit')
-        ->middleware('permission:create.siswas');
     Route::resource('siswas', SiswaController::class)
         ->middleware('permission:view.siswas,create.siswas,edit.siswas,delete.siswas');
 });

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ImportExcel;
+use App\Imports\Master\KotaImport;
 use App\Models\Kota;
 use App\Models\Provinsi;
 use App\Exports\GenericModelExport;
@@ -13,6 +15,18 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class KotaController extends Controller
 {
+    use ImportExcel;
+
+    protected function kelasImport(): string
+    {
+        return KotaImport::class;
+    }
+
+    protected function ruteImport(): string
+    {
+        return 'kotas';
+    }
+
     public function __construct()
     {
         $this->middleware(['auth', 'verified']);

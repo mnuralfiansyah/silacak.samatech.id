@@ -164,6 +164,61 @@
                                         @endif
                                     </div>
                                 </div>
+
+                                <hr>
+                                <h6 class="text-muted mb-3"><i class="fas fa-truck"></i> Data Pengiriman</h6>
+
+                                @foreach ([
+                                    ['fas fa-layer-group text-primary', 'Kode Zona', $customer->kode_zona],
+                                    ['fas fa-object-group text-info', 'Klaster Area', $customer->klaster_area],
+                                    ['fas fa-users text-success', 'Jumlah Siswa / Paket', $customer->jumlah_siswa],
+                                    ['fas fa-user-tie text-secondary', 'Guru / Operator', $customer->nama_operator],
+                                    ['fab fa-whatsapp text-success', 'HP Guru / Operator', $customer->no_wa_operator],
+                                ] as [$ikon, $label, $nilai])
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <strong><i class="{{ $ikon }}"></i> {{ $label }}</strong>
+                                        </div>
+                                        <div class="col-md-8">
+                                            @if (filled($nilai))
+                                                <span>{{ $nilai }}</span>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endforeach
+
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <strong><i class="fas fa-map-marked-alt text-danger"></i> Google Maps</strong>
+                                    </div>
+                                    <div class="col-md-8">
+                                        @if ($customer->link_google_maps && preg_match('#^https?://#i', $customer->link_google_maps))
+                                            <a href="{{ $customer->link_google_maps }}" target="_blank" rel="noopener noreferrer"
+                                                class="btn btn-sm btn-outline-danger">
+                                                <i class="fas fa-external-link-alt"></i> Buka di Google Maps
+                                            </a>
+                                        @elseif ($customer->link_google_maps)
+                                            <span>{{ $customer->link_google_maps }}</span>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <strong><i class="fas fa-sticky-note text-warning"></i> Catatan</strong>
+                                    </div>
+                                    <div class="col-md-8">
+                                        @if ($customer->catatan)
+                                            <p class="mb-0" style="white-space: pre-line">{{ $customer->catatan }}</p>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

@@ -27,10 +27,20 @@ class Customer extends Model implements Auditable
         'nama_kepala_sekolah',
         'no_wa_kepala_sekolah',
         'penyedia_id',
+
+        // Data pengiriman
+        'kode_zona',
+        'klaster_area',
+        'jumlah_siswa',
+        'nama_operator',
+        'no_wa_operator',
+        'link_google_maps',
+        'catatan',
     ];
 
     protected $casts = [
         'deleted_at' => 'datetime',
+        'jumlah_siswa' => 'integer',
     ];
 
     public function generateTags(): array
@@ -46,7 +56,9 @@ class Customer extends Model implements Auditable
         return $query->where(function ($q) use ($search) {
             $q->where('no_wa', 'like', "%{$search}%")
                 ->orWhere('kode_customer', 'like', "%{$search}%")
-                ->orWhere('nama_customer', 'like', "%{$search}%");
+                ->orWhere('nama_customer', 'like', "%{$search}%")
+                ->orWhere('kode_zona', 'like', "%{$search}%")
+                ->orWhere('klaster_area', 'like', "%{$search}%");
         });
     }
 

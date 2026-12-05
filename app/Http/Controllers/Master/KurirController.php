@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ImportExcel;
+use App\Imports\Master\KurirImport;
 use App\Models\Kurir;
 use App\Models\Ekspedisi;
 use Illuminate\Http\Request;
@@ -16,6 +18,18 @@ use Illuminate\Validation\Rule;
 
 class KurirController extends Controller
 {
+    use ImportExcel;
+
+    protected function kelasImport(): string
+    {
+        return KurirImport::class;
+    }
+
+    protected function ruteImport(): string
+    {
+        return 'kurirs';
+    }
+
 
 
 

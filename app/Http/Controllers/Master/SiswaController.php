@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ImportExcel;
+use App\Imports\Master\SiswaImport;
 use App\Models\Siswa;
 use App\Support\SiswaColumns;
-use App\Exports\SiswaTemplateExport;
-use App\Imports\SiswasImport;
 use App\Exports\GenericModelExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
@@ -15,6 +15,18 @@ use Illuminate\Support\Facades\Validator;
 
 class SiswaController extends Controller
 {
+    use ImportExcel;
+
+    protected function kelasImport(): string
+    {
+        return SiswaImport::class;
+    }
+
+    protected function ruteImport(): string
+    {
+        return 'siswas';
+    }
+
 
 
 
@@ -77,39 +89,6 @@ class SiswaController extends Controller
         };
         $export = new GenericModelExport(Siswa::class, $request, $columns, $headings, 'siswas.xlsx', $mapper);
         return Excel::download($export, 'siswas.xlsx');
-    }
-
-    /**
-     * Download template import siswa.
-     */
-    public function template()
-    {
-        return (new SiswaTemplateExport())->download('template_siswa.xlsx');
-    }
-
-    /**
-     * Import siswa dari Excel (wajib sesuai template).
-     */
-    public function importForm()
-    {
-        return view('master.siswa.import');
-    }
-
-    public function importSubmit(Request $request)
-    {
-        $request->validate([
-            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120']
-        ], [
-            'file.required' => 'File Excel wajib diunggah',
-            'file.mimes' => 'Format file harus xlsx/xls/csv',
-        ]);
-
-        try {
-            Excel::import(new SiswasImport, $request->file('file'));
-            return redirect()->route('siswas.index')->with('success', 'Import siswa berhasil');
-        } catch (\Throwable $e) {
-            return redirect()->back()->with('error', 'Import gagal: ' . $e->getMessage());
-        }
     }
 
     /**

@@ -194,6 +194,8 @@
                                             @enderror
                                         </div>
                                     </div>
+
+                                    @include('master.customer._data_pengiriman', ['customer' => $customer])
                                 </div>
 
                                 <div class="card-footer bg-light">

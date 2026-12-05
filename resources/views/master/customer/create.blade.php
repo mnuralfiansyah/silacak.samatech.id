@@ -194,6 +194,8 @@
                                             @enderror
                                         </div>
                                     </div>
+
+                                    @include('master.customer._data_pengiriman')
                                 </div>
 
                                 <div class="card-footer bg-light">

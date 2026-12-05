@@ -35,6 +35,7 @@
                                     <i class="fas fa-list"></i> Daftar Gudang
                                 </h3>
                             <div class="card-tools d-flex align-items-center gap-1">
+                                @include('master._tombol_import', ['rute' => 'gudangs'])
                                 <a href="{{ route('gudangs.export', request()->query()) }}" class="btn btn-success btn-sm mr-2">
                                     <i class="fas fa-file-excel"></i> Export Excel
                                 </a>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ImportExcel;
+use App\Imports\Master\SekolahImport;
 use App\Models\Customer;
 use App\Models\Provinsi;
 use App\Models\Kota;
@@ -17,6 +19,18 @@ use Spatie\Permission\Models\Role;
 
 class CustomerController extends Controller
 {
+    use ImportExcel;
+
+    protected function kelasImport(): string
+    {
+        return SekolahImport::class;
+    }
+
+    protected function ruteImport(): string
+    {
+        return 'customers';
+    }
+
 
     private function normalizeWA(?string $raw): ?string
     {
@@ -47,13 +61,52 @@ class CustomerController extends Controller
         return $username !== null && User::where('username', $username)->exists();
     }
 
+    /** Aturan validasi kolom data pengiriman (form tambah & edit sekolah). */
+    private function aturanDataPengiriman(): array
+    {
+        return [
+            'kode_zona' => 'nullable|string|max:20',
+            'klaster_area' => 'nullable|string|max:100',
+            'jumlah_siswa' => 'nullable|integer|min:0',
+            'nama_operator' => 'nullable|string|max:255',
+            'no_wa_operator' => 'nullable|string|max:100',
+            'link_google_maps' => 'nullable|string|max:2000',
+            'catatan' => 'nullable|string|max:1000',
+        ];
+    }
+
+    private function pesanDataPengiriman(): array
+    {
+        return [
+            'kode_zona.max' => 'Kode zona maksimal 20 karakter',
+            'klaster_area.max' => 'Klaster area maksimal 100 karakter',
+            'jumlah_siswa.integer' => 'Jumlah siswa harus berupa angka',
+            'jumlah_siswa.min' => 'Jumlah siswa tidak boleh negatif',
+            'nama_operator.max' => 'Nama guru / operator maksimal 255 karakter',
+            'no_wa_operator.max' => 'HP guru / operator maksimal 100 karakter',
+            'link_google_maps.max' => 'Link Google Maps maksimal 2000 karakter',
+            'catatan.max' => 'Catatan maksimal 1000 karakter',
+        ];
+    }
+
+    private function dataPengiriman(Request $request): array
+    {
+        $data = [];
+        foreach (array_keys($this->aturanDataPengiriman()) as $kolom) {
+            $data[$kolom] = $request->input($kolom);
+        }
+        $data['kode_zona'] = $data['kode_zona'] !== null ? mb_strtoupper(trim($data['kode_zona'])) : null;
+
+        return $data;
+    }
+
 
 
     public function __construct()
     {
         $this->middleware(['auth', 'verified']);
-        $this->middleware('permission:view.customers')->only(['index', 'show']);
-        $this->middleware('permission:create.customers')->only(['create', 'store']);
+        $this->middleware('permission:view.customers')->only(['index', 'show', 'template']);
+        $this->middleware('permission:create.customers')->only(['create', 'store', 'importForm', 'importSubmit']);
         $this->middleware('permission:edit.customers')->only(['edit', 'update']);
         $this->middleware('permission:delete.customers')->only(['destroy', 'forceDelete', 'restore']);
     }
@@ -99,7 +152,7 @@ class CustomerController extends Controller
     public function export(Request $request)
     {
         $columns = ['kode_customer','nama_customer','no_wa','alamat'];
-        $headings = ['Kode Sekolah','Nama Sekolah','Nomor WA','Alamat','Provinsi','Kota','Kecamatan','NPSN','Nama Kepala Sekolah','WA Kepala Sekolah','Dibuat Pada'];
+        $headings = ['Kode Sekolah','Nama Sekolah','Nomor WA','Alamat','Provinsi','Kota','Kecamatan','NPSN','Nama Kepala Sekolah','WA Kepala Sekolah','Kode Zona','Klaster Area','Jumlah Siswa','Guru / Operator','HP Guru / Operator','Google Maps','Catatan','Dibuat Pada'];
         $mapper = function ($row) {
             return [
                 $row->kode_customer,
@@ -112,6 +165,13 @@ class CustomerController extends Controller
                 $row->npsn,
                 $row->nama_kepala_sekolah,
                 $row->no_wa_kepala_sekolah,
+                $row->kode_zona,
+                $row->klaster_area,
+                $row->jumlah_siswa,
+                $row->nama_operator,
+                $row->no_wa_operator,
+                $row->link_google_maps,
+                $row->catatan,
                 optional($row->created_at)?->format('Y-m-d H:i:s'),
             ];
         };
@@ -202,7 +262,9 @@ class CustomerController extends Controller
             'provinsi_id' => 'nullable|integer|exists:provinsis,id',
             'kota_id' => 'nullable|integer|exists:kotas,id',
             'kecamatan_id' => 'nullable|integer|exists:kecamatans,id',
+            ...$this->aturanDataPengiriman(),
         ], [
+            ...$this->pesanDataPengiriman(),
             'nama_customer.required' => 'Nama customer wajib diisi',
             'kode_customer.max' => 'Kode customer maksimal 255 karakter',
             'no_wa.required' => 'Nomor WA sekolah wajib diisi untuk membuat akun sekolah',
@@ -242,7 +304,7 @@ class CustomerController extends Controller
                 'nama_kepala_sekolah'=>$request->nama_kepala_sekolah,
                 'no_wa_kepala_sekolah'=>$request->no_wa_kepala_sekolah,
 
-                
+                ...$this->dataPengiriman($request),
             ];
 
             $customer = Customer::create($data);
@@ -351,8 +413,9 @@ class CustomerController extends Controller
             'nama_kepala_sekolah'=>'required|string|max:255',
             'no_wa_kepala_sekolah'=>['required', 'string', 'max:20', 'regex:/^[0-9+]+$/'],
 
-
+            ...$this->aturanDataPengiriman(),
         ], [
+            ...$this->pesanDataPengiriman(),
             'nama_customer.required' => 'Nama customer wajib diisi',
             'kode_customer.max'      => 'Kode customer maksimal 255 karakter',
             'no_wa.max'            => 'Nomor WA maksimal 20 karakter',
@@ -400,7 +463,7 @@ class CustomerController extends Controller
                 'nama_kepala_sekolah'=>$request->nama_kepala_sekolah,
                 'no_wa_kepala_sekolah'=>$request->no_wa_kepala_sekolah,
 
-
+                ...$this->dataPengiriman($request),
             ];
 
             $customer->update($payload);

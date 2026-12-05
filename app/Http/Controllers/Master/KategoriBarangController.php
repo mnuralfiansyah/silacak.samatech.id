@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ImportExcel;
+use App\Imports\Master\KategoriBarangImport;
 use App\Models\KategoriBarang;
 use App\Exports\GenericModelExport;
 use Illuminate\Http\Request;
@@ -12,6 +14,18 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class KategoriBarangController extends Controller
 {
+    use ImportExcel;
+
+    protected function kelasImport(): string
+    {
+        return KategoriBarangImport::class;
+    }
+
+    protected function ruteImport(): string
+    {
+        return 'kategori_barangs';
+    }
+
 
 
 

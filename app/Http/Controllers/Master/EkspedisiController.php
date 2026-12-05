@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\ImportExcel;
+use App\Imports\Master\EkspedisiImport;
 use App\Models\Ekspedisi;
 use App\Exports\GenericModelExport;
 use Illuminate\Http\Request;
@@ -12,6 +14,18 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class EkspedisiController extends Controller
 {
+    use ImportExcel;
+
+    protected function kelasImport(): string
+    {
+        return EkspedisiImport::class;
+    }
+
+    protected function ruteImport(): string
+    {
+        return 'ekspedisis';
+    }
+
 
 
 
@@ -112,9 +126,6 @@ class EkspedisiController extends Controller
         ]);
 
         if ($validator->fails()) {
-
-            dd($validator);
-            exit;
             return redirect()->back()
                 ->withErrors($validator)
                 ->withInput()
@@ -161,8 +172,6 @@ class EkspedisiController extends Controller
                 ->with('success', 'Ekspedisi ' . $ekspedisi->nama_ekspedisi . ' berhasil ditambahkan');
         } catch (\Throwable $e) {
             DB::rollBack();
-
-            return $e->getTrace();
 
             return redirect()->back()
                 ->withInput()

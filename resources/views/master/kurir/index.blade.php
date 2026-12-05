@@ -42,6 +42,7 @@
                                     </a>
 
 
+                                    @include('master._tombol_import', ['rute' => 'kurirs'])
                                     <a href="{{ route('kurirs.export', request()->query()) }}"
                                         class="btn btn-success btn-sm mr-2">
                                         <i class="fas fa-file-excel"></i> Export Excel
