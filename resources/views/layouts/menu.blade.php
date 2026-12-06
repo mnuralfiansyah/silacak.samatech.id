@@ -35,8 +35,12 @@ $logoProyek = \App\Support\ProyekAktif::proyekIdentitas()?->logoUrl();
                     @if($hasPermission)
                         @if(isset($item['submenu']))
                             {{-- Menu with submenu --}}
-                            <li class="nav-item {{ request()->is(strtolower($item['title']).'*') ? 'menu-open' : '' }}">
-                                <a href="#" class="nav-link {{ request()->is(strtolower($item['title']).'*') ? 'active' : '' }}">
+                            @php
+                                $menuTerbuka = request()->is(strtolower($item['title']).'*')
+                                    || (isset($item['pola_url']) && request()->is($item['pola_url']));
+                            @endphp
+                            <li class="nav-item {{ $menuTerbuka ? 'menu-open' : '' }}">
+                                <a href="#" class="nav-link {{ $menuTerbuka ? 'active' : '' }}">
                                     <i class="nav-icon {{ $item['icon'] }}"></i>
                                     <p>
                                         {{ $item['title'] }}

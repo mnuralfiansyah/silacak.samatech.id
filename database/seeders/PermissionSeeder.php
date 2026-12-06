@@ -81,6 +81,7 @@ class PermissionSeeder extends Seeder
             'siswas'                => ['view', 'create', 'edit', 'delete'],
             'gudangs'               => ['view', 'create', 'edit', 'delete'],
             'kategori_barangs'      => ['view', 'create', 'edit', 'delete'],
+            'satuan_barangs'        => ['view', 'create', 'edit', 'delete'],
 
 
             'penyedias'             => ['view', 'create', 'edit', 'delete'],
@@ -106,6 +107,8 @@ class PermissionSeeder extends Seeder
             // Laporan
             'laporan_order_sekolah' => ['view'],
             'laporan_progres'        => ['view'],
+            'laporan_sorting_kategori' => ['view'],
+            'laporan_sorting_sekolah'  => ['view'],
             'laporan_inbound'       => ['view', 'export'],
             'laporan_outbound'      => ['view', 'export'],
             'laporan_stock'         => ['view', 'export'],

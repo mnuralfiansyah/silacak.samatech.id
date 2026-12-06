@@ -56,7 +56,7 @@
                             <!-- Filter & Search Form -->
                             <form method="GET" action="{{ route('barangs.index') }}" class="mb-3">
                                 <div class="row">
-                                    <div class="col-md-3">
+                                    <div class="col-md-4 col-xl-2">
                                         <div class="form-group">
                                             <label>Pencarian</label>
                                             <input type="text" name="search" class="form-control" 
@@ -64,7 +64,20 @@
                                                 value="{{ request('search') }}">
                                         </div>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-4 col-xl-2">
+                                        <div class="form-group">
+                                            <label for="kategori_barang_id">Kategori Barang</label>
+                                            <select name="kategori_barang_id" id="kategori_barang_id" class="form-control">
+                                                <option value="">Semua Kategori</option>
+                                                @foreach($kategoriBarangs as $kategori)
+                                                <option value="{{ $kategori->id }}" {{ request('kategori_barang_id') == $kategori->id ? 'selected' : '' }}>
+                                                    {{ $kategori->nama_kategori_barang }}
+                                                </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4 col-xl-2">
                                         <div class="form-group">
                                             <label>Satuan</label>
                                             <select name="satuan" class="form-control">
@@ -77,7 +90,7 @@
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-4 col-xl-2">
                                         <div class="form-group">
                                             <label>Urutkan</label>
                                             <select name="sort_by" class="form-control">
@@ -87,7 +100,7 @@
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-4 col-xl-2">
                                         <div class="form-group">
                                             <label>Order</label>
                                             <select name="sort_order" class="form-control">
@@ -96,7 +109,7 @@
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-4 col-xl-2">
                                         <div class="form-group">
                                             <label>Per Halaman</label>
                                             <select name="per_page" class="form-control">

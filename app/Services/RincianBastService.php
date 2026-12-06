@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CustomerOrder;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Rincian barang di cetak BAST (Berita Acara Serah Terima Barang): satu baris per
+ * kategori barang yang dipesan sekolah, bernomor 1..n, dibagi dua kolom (kiri dulu,
+ * lalu kanan) supaya muat satu lembar. Dipakai cetak BAST dari Surat Jalan dan dari
+ * Order Sekolah, jadi isinya selalu sama.
+ *
+ * Aturan:
+ * - qty diambil dari order di level terkecil (baris varian bila ada, selain itu baris
+ *   induknya), jadi baris induk tidak terhitung dua kali;
+ * - kategori yang tidak dipesan tidak muncul;
+ * - nama kategori dibaca langsung dari tabel tanpa scope penyedia, dan tetap terbaca
+ *   walau barang atau kategorinya sudah dihapus;
+ * - urutan: pakaian, atribut, tas, sepatu, alat tulis (paket di LaporanSortingService).
+ */
+class RincianBastService
+{
+    /** Urutan kategori di dalam paket; kategori yang tidak ada di sini menyusul urut abjad. */
+    private const URUTAN_KATEGORI = [
+        'baju seragam', 'baju nasional', 'celana seragam', 'celana nasional', 'rok',
+        'batik', 'batik pria', 'batik wanita', 'rompi', 'baju olahraga', 'celana olahraga',
+        'gamis', 'topi', 'peci', 'jilbab', 'dasi', 'sabuk', 'ikat pinggang', 'kaos kaki',
+        'bet sekolah', 'tas sekolah', 'tas spunbond',
+    ];
+
+    private const VIEW = 'outbound.surat_jalan_customers.cetak_berita_acara';
+
+    private const OPSI_PDF = [
+        'isRemoteEnabled' => true,
+        'isHtml5ParserEnabled' => true,
+        'isPhpEnabled' => true,
+    ];
+
+    /**
+     * @return array{
+     *     baris: list<array{no: int, nama: string, qty: int, berukuran: bool}>,
+     *     kiri: list<array{no: int, nama: string, qty: int, berukuran: bool}>,
+     *     kanan: list<array{no: int, nama: string, qty: int, berukuran: bool}>,
+     *     total_pcs: int,
+     *     jumlah_kategori: int
+     * }
+     */
+    public function dariOrder(?CustomerOrder $order): array
+    {
+        $baris = $order ? $this->barisKategori($order) : [];
+        $jumlahKiri = (int) ceil(count($baris) / 2);
+
+        return [
+            'baris' => $baris,
+            'kiri' => array_slice($baris, 0, $jumlahKiri),
+            'kanan' => array_slice($baris, $jumlahKiri),
+            'total_pcs' => (int) array_sum(array_column($baris, 'qty')),
+            'jumlah_kategori' => count($baris),
+        ];
+    }
+
+    /**
+     * Render BAST jadi PDF. Normalnya satu lembar tanpa kaki halaman. Bila tetap lebih
+     * dari satu lembar, dirender ulang dengan margin bawah untuk kaki halaman
+     * ("Halaman x dari y") dan kotak paraf kedua pihak.
+     *
+     * @return array{0: string, 1: int} isi PDF dan jumlah halamannya
+     */
+    public function renderPdf(array $viewData): array
+    {
+        $pdf = $this->pdf($viewData + ['bastLebihSatuHalaman' => false]);
+        $halaman = $pdf->getDomPDF()->getCanvas()->get_page_count();
+
+        if ($halaman > 1) {
+            $pdf = $this->pdf(['bastLebihSatuHalaman' => true] + $viewData);
+            $halaman = $pdf->getDomPDF()->getCanvas()->get_page_count();
+        }
+
+        return [$pdf->output(), $halaman];
+    }
+
+    /**
+     * Barang berukuran (kolom Ukuran ikut diperiksa) bila punya varian, bila namanya memuat
+     * "UK. ..." (BAJU SERAGAM MTS - UK. L, SEPATU - UK. 38, PECI UK. 7), atau bila salah
+     * satu bagiannya yang dipisah " - " berupa ukuran (BAJU OLAHRAGA - 2XL - SMAN 1).
+     */
+    public static function berukuran(string $namaBarang, bool $punyaVarian = false): bool
+    {
+        if ($punyaVarian || preg_match('/\bUK\.?\s*\S/i', $namaBarang)) {
+            return true;
+        }
+
+        foreach (preg_split('/\s+-\s+/', $namaBarang) as $bagian) {
+            if (preg_match('/^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL)$/i', trim($bagian))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function pdf(array $viewData): \Barryvdh\DomPDF\PDF
+    {
+        $pdf = Pdf::loadView(self::VIEW, $viewData)
+            ->setPaper('A4', 'portrait')
+            ->setOptions(self::OPSI_PDF);
+        $pdf->render();
+
+        return $pdf;
+    }
+
+    /**
+     * @return list<array{no: int, nama: string, qty: int, berukuran: bool}>
+     */
+    private function barisKategori(CustomerOrder $order): array
+    {
+        $rows = $order->relationLoaded('barangs') ? $order->barangs : $order->barangs()->get();
+        $punyaAnak = $rows->whereNotNull('parent_id')
+            ->pluck('parent_id')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
+        $terkecil = $rows
+            ->reject(fn ($row) => $punyaAnak->has((int) $row->id))
+            ->filter(fn ($row) => (int) $row->qty > 0);
+        if ($terkecil->isEmpty()) {
+            return [];
+        }
+
+        $barang = DB::table('barangs')
+            ->whereIn('id', $terkecil->pluck('barang_id')->filter()->unique()->values())
+            ->get(['id', 'nama_barang', 'kategori_barang_id'])
+            ->keyBy('id');
+        $namaKategori = DB::table('kategori_barangs')
+            ->whereIn('id', $barang->pluck('kategori_barang_id')->filter()->unique()->values())
+            ->pluck('nama_kategori_barang', 'id');
+
+        $kategoriBaris = function ($row) use ($barang, $namaKategori): string {
+            $kategoriId = optional($barang->get($row->barang_id))->kategori_barang_id;
+            $nama = trim((string) ($kategoriId ? $namaKategori->get($kategoriId) : ''));
+
+            return $nama !== '' ? $nama : LaporanSortingService::TANPA_KATEGORI;
+        };
+
+        $urutanPaket = array_flip(array_keys(LaporanSortingService::PAKET));
+        $urutanKategori = array_flip(self::URUTAN_KATEGORI);
+        $kunciUrut = fn (array $kategori): array => [
+            $urutanPaket[LaporanSortingService::paketKategori($kategori['nama'])] ?? count($urutanPaket),
+            $urutanKategori[mb_strtolower($kategori['nama'])] ?? count($urutanKategori),
+            mb_strtolower($kategori['nama']),
+        ];
+
+        return $terkecil
+            ->groupBy($kategoriBaris)
+            ->map(fn (Collection $items, $kategori) => [
+                'nama' => (string) $kategori,
+                'qty' => (int) $items->sum('qty'),
+                'berukuran' => $items->contains(fn ($row) => self::berukuran(
+                    (string) optional($barang->get($row->barang_id))->nama_barang,
+                    ! empty($row->barang_varian_id)
+                )),
+            ])
+            ->values()
+            ->sort(fn (array $a, array $b) => $kunciUrut($a) <=> $kunciUrut($b))
+            ->values()
+            ->map(fn (array $kategori, int $i) => ['no' => $i + 1] + $kategori)
+            ->all();
+    }
+}

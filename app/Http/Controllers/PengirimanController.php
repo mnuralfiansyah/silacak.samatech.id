@@ -11,8 +11,10 @@ use App\Models\User;
 use Illuminate\Container\Attributes\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use App\Services\SuratJalanGabunganService;
 use App\Support\ExpiredCsrfResponder;
 use App\Support\KurirPinGate;
@@ -23,6 +25,37 @@ class PengirimanController extends Controller
      * Jumlah foto bukti yang wajib diunggah kurir.
      */
     private const MIN_FOTO_BUKTI = 2;
+
+    /**
+     * Pesan validasi form kurir. Aplikasi belum punya terjemahan, jadi tanpa
+     * ini kurir melihat pesan bawaan Laravel yang berbahasa Inggris.
+     */
+    private const PESAN_VALIDASI = [
+        'required' => ':attribute wajib diisi.',
+        'string' => ':attribute harus berupa teks.',
+        'max' => [
+            'string' => ':attribute maksimal :max karakter.',
+            'file' => ':attribute maksimal :max KB.',
+            'numeric' => ':attribute maksimal :max.',
+            'array' => ':attribute maksimal :max isian.',
+        ],
+        'images.*.mimes' => 'Foto ke-:position harus berformat JPG, PNG, WEBP, atau HEIC.',
+        'photos.*.mimes' => 'Foto ke-:position harus berformat JPG, PNG, WEBP, atau HEIC.',
+        'images.*.max' => 'Foto ke-:position terlalu besar (maksimal 20 MB).',
+        'photos.*.max' => 'Foto ke-:position terlalu besar (maksimal 20 MB).',
+        'images.*.uploaded' => 'Foto ke-:position gagal terunggah ke server. Kirim ulang; kalau tetap gagal, ambil ulang fotonya.',
+        'photos.*.uploaded' => 'Foto ke-:position gagal terunggah ke server. Kirim ulang; kalau tetap gagal, ambil ulang fotonya.',
+    ];
+
+    private const NAMA_KOLOM = [
+        'nama_penerima' => 'Nama penerima',
+        'jabatan_penerima' => 'Jabatan penerima',
+        'nomor_hp_penerima' => 'Nomor HP penerima',
+        'nama_kepala' => 'Nama kepala sekolah',
+        'nomor_hp_kepala' => 'Nomor HP kepala sekolah',
+        'latitude' => 'Lokasi GPS',
+        'longitude' => 'Lokasi GPS',
+    ];
 
     public function __construct(
         private SuratJalanGabunganService $gabungan
@@ -462,7 +495,9 @@ class PengirimanController extends Controller
 
             $validated = $request->validate([
                 'nama_penerima' => 'required|string|max:255',
-                'jabatan_penerima' => 'required|string|max:20',
+                // Kolom nama_jabatan_penerima muat 100 karakter. Batas lama 20
+                // menolak jabatan seperti "Wakil Kepala Sekolah Bidang Kurikulum".
+                'jabatan_penerima' => 'required|string|max:100',
                 'nomor_hp_penerima' => 'required|string|max:20',
                 'nama_kepala' => 'required|string|max:255',
                 'nomor_hp_kepala' => 'required|string|max:20',
@@ -479,7 +514,7 @@ class PengirimanController extends Controller
                 // tidak memuat HEIC, jadi foto asli iPhone ikut tertolak.
                 'images.*' => 'nullable|mimes:jpeg,jpg,png,webp,heic,heif|max:20480',
                 'photos.*' => 'nullable|mimes:jpeg,jpg,png,webp,heic,heif|max:20480',
-            ]);
+            ], self::PESAN_VALIDASI, self::NAMA_KOLOM);
 
             // Foto bukti wajib dua: wajah penerima bersama barang, dan barang
             // bersama tulisan sekolah. Dijaga di sini juga, bukan cuma di layar.
@@ -599,9 +634,20 @@ class PengirimanController extends Controller
             ], 422);
         } catch (\Throwable $e) {
             DB::rollBack();
+
+            // Kode rujukan yang sama tampil di layar kurir, jadi screenshot error
+            // bisa dicocokkan dengan catatan lengkapnya di storage/logs/laravel.log.
+            $ref = strtoupper(Str::random(6));
+            Log::error('Gagal konfirmasi pengiriman', [
+                'ref' => $ref,
+                'surat_jalan_id' => $id,
+                'exception' => $e,
+            ]);
+
             return response()->json([
                 'ok' => false,
-                'message' => 'Gagal konfirmasi: ' . $e->getMessage()
+                'message' => 'Gagal konfirmasi: ' . ($e->getMessage() ?: class_basename($e)),
+                'ref' => $ref,
             ], 500);
         }
     }

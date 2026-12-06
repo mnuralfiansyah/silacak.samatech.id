@@ -14,6 +14,7 @@ use App\Models\Pengeluaran;
 use App\Models\PengeluaranBarang;
 use App\Models\SuratJalanCustomer;
 use App\Services\CustomerOrderCompletionService;
+use App\Services\RincianBastService;
 use App\Services\StatusSortingService;
 use App\Services\SuratJalanGabunganService;
 use Auth;
@@ -38,7 +39,8 @@ class SuratJalanCustomerController extends Controller
     public function __construct(
         private CustomerOrderCompletionService $completionService,
         private SuratJalanGabunganService $gabungan,
-        private StatusSortingService $statusSorting
+        private StatusSortingService $statusSorting,
+        private RincianBastService $rincianBast
     ) {
         $this->middleware(['auth', 'verified']);
         $this->middleware('permission:view.surat_jalan_customers')->only(['index', 'export']);
@@ -479,33 +481,36 @@ class SuratJalanCustomerController extends Controller
 
     public function printPdf(string $id, ?string $dokumen = null)
     {
-        try {
-            $dokumen = $dokumen ?: 'all';
-            if ($dokumen !== 'all' && ! isset(self::DOKUMEN_CETAK[$dokumen])) {
-                abort(404);
-            }
-
-            $dokumenDicetak = $dokumen === 'all'
-                ? self::DOKUMEN_CETAK_SEMUA
-                : [$dokumen];
-
-            $sj = $this->applyPenyediaScope(SuratJalanCustomer::query())
-                ->with(self::RELASI_SURAT_JALAN_CETAK)
-                ->findOrFail($id);
-            $outs = $this->resolvePengeluaransForSuratJalan($sj, $this->relasiPengeluaranCetak());
-
-            $mergedPdf = $this->renderDokumenPdf($sj, $outs, $dokumenDicetak);
-
-            $akhiranFile = $dokumen === 'all' ? '' : '-' . self::DOKUMEN_CETAK[$dokumen][1];
-            $filename = 'SJC-' . ($sj->nomor_surat_jalan ?: $sj->id) . $akhiranFile . '.pdf';
-
-            return response($mergedPdf, 200, [
-                'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'inline; filename="' . $filename . '"',
-            ]);
-        } catch (\Throwable $th) {
-            return "a";
+        $dokumen = $dokumen ?: 'all';
+        if ($dokumen !== 'all' && ! isset(self::DOKUMEN_CETAK[$dokumen])) {
+            abort(404);
         }
+
+        $dokumenDicetak = $dokumen === 'all'
+            ? self::DOKUMEN_CETAK_SEMUA
+            : [$dokumen];
+
+        $sj = $this->applyPenyediaScope(SuratJalanCustomer::query())
+            ->with(self::RELASI_SURAT_JALAN_CETAK)
+            ->findOrFail($id);
+
+        try {
+            $outs = $this->resolvePengeluaransForSuratJalan($sj, $this->relasiPengeluaranCetak());
+            $mergedPdf = $this->renderDokumenPdf($sj, $outs, $dokumenDicetak);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('surat_jalan_customers.index')
+                ->with('error', 'Gagal mencetak surat jalan ' . ($sj->nomor_surat_jalan ?: $sj->id) . '. Silakan coba lagi atau hubungi admin.');
+        }
+
+        $akhiranFile = $dokumen === 'all' ? '' : '-' . self::DOKUMEN_CETAK[$dokumen][1];
+        $filename = 'SJC-' . ($sj->nomor_surat_jalan ?: $sj->id) . $akhiranFile . '.pdf';
+
+        return response($mergedPdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+        ]);
     }
 
     /**
@@ -776,25 +781,8 @@ class SuratJalanCustomerController extends Controller
             'jumlah_siswa' => $sumByPrefix('RANSEL'),
         ];
 
-        $orderBarangs = optional($sj->customerOrder)->barangs ?? collect();
-        $orderParentBarangs = $orderBarangs->whereNull('parent_id');
-        $orderChildrenByParent = $orderBarangs->whereNotNull('parent_id')->groupBy('parent_id');
-        $rincianBarangKategori = [
-            'seragam' => (int) (optional($sj->customerOrder)->jumlah_siswa ?? 0),
-            'tas' => 0,
-            'sepatu' => 0,
-        ];
-        foreach ($orderParentBarangs as $item) {
-            $namaBarang = (string) optional($item->barang)->nama_barang;
-            $childs = $orderChildrenByParent->get($item->id) ?? collect();
-            $qty = $childs->count() > 0 ? (int) $childs->sum('qty') : (int) ($item->qty ?? 0);
-
-            if (stripos($namaBarang, 'TAS') === 0) {
-                $rincianBarangKategori['tas'] += $qty;
-            } elseif (stripos($namaBarang, 'SEPATU') === 0) {
-                $rincianBarangKategori['sepatu'] += $qty;
-            }
-        }
+        // Rincian BAST: per kategori barang yang dipesan, qty dari order.
+        $rincianBast = $this->rincianBast->dariOrder($sj->customerOrder);
 
         $categoryIds = $allBarangs
             ->pluck('barang.kategori_barang_id')
@@ -850,13 +838,20 @@ class SuratJalanCustomerController extends Controller
             'allBarangs' => $allBarangs,
             'pengeluaranSummary' => $pengeluaranSummary,
             'rincianKoliBreakdown' => $rincianKoliBreakdown,
-            'rincianBarangKategori' => $rincianBarangKategori,
+            'rincianBast' => $rincianBast,
             'checklistBarang' => $checklistBarang,
         ];
 
 
 
+        // BAST dirender lewat RincianBastService: satu lembar, dengan cadangan kaki halaman
+        // dan kotak paraf bila tetap lebih dari satu lembar.
+        $beritaAcaraPdf = null;
         $beritaAcaraPageCount = 0;
+        if (in_array('bast', $dokumenDicetak, true)) {
+            [$beritaAcaraPdf, $beritaAcaraPageCount] = $this->rincianBast->renderPdf($viewData);
+        }
+
         $pengeluaranPageCount = 0;
         if (in_array('surat_jalan', $dokumenDicetak, true)) {
             $pengeluaranPdf = Pdf::loadView('outbound.surat_jalan_customers.pdf', $viewData + [
@@ -873,18 +868,15 @@ class SuratJalanCustomerController extends Controller
 
 
             $pengeluaranPageCount = $pengeluaranPdf->getDomPDF()->getCanvas()->get_page_count();
-
-            if (in_array('bast', $dokumenDicetak, true)) {
-                $beritaAcaraPdf = Pdf::loadView('outbound.surat_jalan_customers.cetak_berita_acara', $viewData)
-                    ->setPaper('A4', 'portrait')
-                    ->setOptions($pdfOptions);
-                $beritaAcaraPdf->render();
-                $beritaAcaraPageCount = $beritaAcaraPdf->getDomPDF()->getCanvas()->get_page_count();
-            }
         }
 
         $pdfBinaries = [];
         foreach ($dokumenDicetak as $kunci) {
+            if ($kunci === 'bast') {
+                $pdfBinaries[] = $beritaAcaraPdf;
+                continue;
+            }
+
             [$namaView] = self::DOKUMEN_CETAK[$kunci];
             $dataTambahan = $kunci === 'surat_jalan'
                 ? ['pengeluaranPageCount' => $pengeluaranPageCount, 'pageOffset' => $beritaAcaraPageCount]

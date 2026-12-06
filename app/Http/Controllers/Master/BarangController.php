@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
 
 use App\Http\Controllers\Controller;
 use App\Models\Barang;
+use App\Models\KategoriBarang;
+use App\Models\SatuanBarang;
 use App\Models\BarangSpesifikasi;
 use App\Models\Media;
 use App\Models\EkstraOrder;
@@ -52,6 +54,7 @@ class BarangController extends Controller
      */
     public function index(Request $request)
     {
+        $request->validate(['kategori_barang_id' => ['nullable', 'integer', 'min:1']]);
         $perPage = $request->get('per_page', 10);
 
         $query = $this->applyPenyediaScope(Barang::query(), $request->user())
@@ -67,6 +70,10 @@ class BarangController extends Controller
             $query->bySatuan($request->satuan);
         }
 
+        if ($request->filled('kategori_barang_id')) {
+            $query->where('kategori_barang_id', $request->integer('kategori_barang_id'));
+        }
+
         // Sorting
         $sortBy = $request->get('sort_by', 'created_at');
         $sortOrder = $request->get('sort_order', 'desc');
@@ -75,9 +82,12 @@ class BarangController extends Controller
         // Pagination
         $barangs = $query->paginate($perPage);
 
-        $satuan = ['pcs', 'unit', 'box', 'pack', 'lusin', 'kg', 'liter'];
+        $satuan = SatuanBarang::pilihan();
+        // Kategori ikut tersaring ke proyek aktif lewat BelongsToProyek.
+        $kategoriBarangs = $this->applyPenyediaScope(KategoriBarang::query(), $request->user())
+            ->orderBy('nama_kategori_barang')->orderBy('id')->get(['id', 'nama_kategori_barang']);
 
-        return view('master.barang.index', compact('barangs', 'satuan'));
+        return view('master.barang.index', compact('barangs', 'satuan', 'kategoriBarangs'));
     }
 
     /**
@@ -85,7 +95,7 @@ class BarangController extends Controller
      */
     public function create()
     {
-        $satuan = ['pcs', 'unit', 'box', 'pack', 'lusin', 'kg', 'liter'];
+        $satuan = SatuanBarang::pilihan();
         return view('master.barang.create', compact('satuan'));
     }
 
@@ -141,7 +151,7 @@ class BarangController extends Controller
             'kode_barang'    => ['nullable', 'string', 'max:255'],
             'nama_barang'    => ['required', 'string', 'max:255'],
             'deskripsi'      => ['nullable', 'string'],
-            'satuan'         => ['nullable', 'string', 'max:255'],
+            'satuan'         => ['nullable', 'string', 'max:255', SatuanBarang::aturan()],
             'has_varian'     => ['nullable', 'boolean'],
             // Spesifikasi + Foto
             'spesifikasi'                => ['nullable', 'array'],
@@ -478,7 +488,12 @@ class BarangController extends Controller
                 Barang::with(['creator', 'updater', 'varians', 'spesifikasis.media']),
                 Auth::user()
             )->findOrFail($id);
-            $satuan = ['pcs', 'unit', 'box', 'pack', 'lusin', 'kg', 'liter'];
+            $satuan = SatuanBarang::pilihan();
+            // DISTINCT pada MySQL dapat menyatukan PASANG/pasang. Nilai persis
+            // milik barang ini tetap harus tersedia agar select tidak kosong.
+            if (filled($barang->satuan)) {
+                $satuan = $satuan->push($barang->satuan)->unique()->values();
+            }
 
             return view('master.barang.edit', compact('barang', 'satuan'));
         } catch (\Exception $e) {
@@ -542,7 +557,7 @@ class BarangController extends Controller
             'kode_barang'    => ['nullable', 'string', 'max:255'],
             'nama_barang'    => ['required', 'string', 'max:255'],
             'deskripsi'      => ['nullable', 'string'],
-            'satuan'         => ['nullable', 'string', 'max:255'],
+            'satuan'         => ['nullable', 'string', 'max:255', SatuanBarang::aturan()],
             'has_varian'     => ['nullable', 'boolean'],
             'removed_varian_ids' => ['nullable', 'array'],
             'removed_varian_ids.*' => ['integer'],
@@ -980,6 +995,7 @@ class BarangController extends Controller
      */
     public function export(Request $request)
     {
+        $request->validate(['kategori_barang_id' => ['nullable', 'integer', 'min:1']]);
         $columns = BarangColumns::exportColumns();
         $headings = BarangColumns::exportHeadings();
         // Scope export by penyedia_id if applicable
@@ -992,13 +1008,12 @@ class BarangController extends Controller
             null,
             [],
             function () use ($request) {
-                $q = Barang::query();
-                $user = $request->user();
-                if ($user && $user->penyedia_id) {
-                    $jenis = optional($user->penyedia)->jenis;
-                    if ($jenis === 'penyedia') {
-                        $q->where('penyedia_id', $user->penyedia_id);
-                    }
+                $q = $this->applyPenyediaScope(Barang::query(), $request->user());
+                if ($request->filled('satuan')) {
+                    $q->bySatuan($request->satuan);
+                }
+                if ($request->filled('kategori_barang_id')) {
+                    $q->where('kategori_barang_id', $request->integer('kategori_barang_id'));
                 }
                 return $q;
             }

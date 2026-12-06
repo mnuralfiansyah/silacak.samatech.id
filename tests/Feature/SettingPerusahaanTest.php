@@ -337,7 +337,6 @@ class SettingPerusahaanTest extends TestCase
 
         return view('outbound.surat_jalan_customers.cetak_berita_acara', [
             'sj' => $sj,
-            'rincianBarangKategori' => ['seragam' => 2, 'tas' => 1, 'sepatu' => 1],
         ])->render();
     }
 

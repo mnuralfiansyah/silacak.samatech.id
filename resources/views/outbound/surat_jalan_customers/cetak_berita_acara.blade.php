@@ -6,8 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Berita Acara Serah Terima Barang</title>
     <style>
+        /* Margin bawah hanya dilebarkan bila BAST lebih dari satu lembar, untuk kaki
+           halaman dan kotak paraf (lihat RincianBastService::renderPdf). */
         @page {
-            margin: 15px 20px;
+            margin: 15px 20px {{ ($bastLebihSatuHalaman ?? false) ? '70px' : '15px' }};
         }
 
         /* Semua aturan discope ke .berita-acara-document supaya tidak tertimpa
@@ -26,8 +28,8 @@
 
         .berita-acara-document .kop {
             /* border-bottom: 3px solid #7a1f2b; */
-            padding-bottom: 8px;
-            margin-bottom: 10px;
+            padding-bottom: 2px;
+            margin-bottom: 6px;
         }
 
         .berita-acara-document .kop img.kop-surat {
@@ -76,7 +78,7 @@
 
         .berita-acara-document p.intro {
             text-align: justify;
-            margin: 0 0 12px;
+            margin: 0 0 6px;
         }
 
         .berita-acara-document table.pihak-table {
@@ -106,7 +108,7 @@
         }
 
         .berita-acara-document p.disebut {
-            margin: 2px 0 14px;
+            margin: 3px 0 8px;
         }
 
         .berita-acara-document h2.pasal {
@@ -118,22 +120,46 @@
 
         .berita-acara-document p.pasal-body {
             text-align: justify;
-            margin: 0 0 12px;
+            margin: 0 0 6px;
         }
 
+        /* Rincian dua kolom seperti koran: kategori 1..n dibaca ke bawah kolom kiri dulu,
+           lalu kolom kanan, supaya BAST muat satu lembar. */
         .berita-acara-document table.rincian {
             width: 100%;
             border-collapse: collapse;
-            margin: 10px 0 4px;
-            font-size: 11.5px;
+            margin: 6px 0 2px;
+            font-size: 10px;
         }
 
         .berita-acara-document table.rincian th,
         .berita-acara-document table.rincian td {
             border: 1px solid #333;
-            padding: 6px 8px;
-            font-size: 11.5px;
+            padding: 3px 3px;
+            font-size: 10px;
+            line-height: 1.25;
             vertical-align: middle;
+        }
+
+        .berita-acara-document table.rincian th {
+            font-size: 9.5px;
+            padding: 3px 2px;
+        }
+
+        .berita-acara-document table.rincian tr {
+            page-break-inside: avoid;
+        }
+
+        .berita-acara-document table.rincian td.cek {
+            font-size: 9px;
+            padding: 3px 1px;
+        }
+
+        .berita-acara-document table.rincian th.jarak,
+        .berita-acara-document table.rincian td.jarak,
+        .berita-acara-document table.rincian td.kosong {
+            border: none;
+            background: #fff;
         }
 
         .berita-acara-document table.rincian th {
@@ -163,13 +189,18 @@
 
         .berita-acara-document p.closing {
             text-align: justify;
-            margin: 16px 0 26px;
+            margin: 8px 0 6px;
+        }
+
+        /* Pasal 2 sampai tanda tangan tidak boleh terpisah halaman. */
+        .berita-acara-document .penutup {
+            page-break-inside: avoid;
         }
 
         .berita-acara-document table.signature-block {
             width: 100%;
             border-collapse: collapse;
-            margin: 30px 0 0;
+            margin: 6px 0 0;
         }
 
         .berita-acara-document table.signature-block td {
@@ -215,10 +246,14 @@
                 $namaKepalaSekolah = $sj->nama_kepala_sekolah ?: (optional($sj->customer)->nama_kepala_sekolah ?: '...........................................');
                 $nomorSuratJalan = $sj->nomor_surat_jalan ?? '-';
 
-                $jumlahSeragam = (int) ($rincianBarangKategori['seragam'] ?? 0);
-                $jumlahTas = (int) ($rincianBarangKategori['tas'] ?? 0);
-                $jumlahSepatu = (int) ($rincianBarangKategori['sepatu'] ?? 0);
-                $jumlahTotalBarang = $jumlahSeragam + $jumlahTas + $jumlahSepatu;
+                // Rincian per kategori barang yang dipesan (lihat RincianBastService).
+                $rincianBast = $rincianBast ?? app(\App\Services\RincianBastService::class)->dariOrder(
+                    $sj->relationLoaded('customerOrder') ? $sj->customerOrder : null
+                );
+                $barisRincian = max(count($rincianBast['kiri']), count($rincianBast['kanan']));
+                $identitasBast = collect(['BAST', $sj->nomor_surat_jalan, $namaSekolah])
+                    ->filter(fn ($teks) => trim((string) $teks) !== '' && $teks !== '-')
+                    ->implode(' - ');
 
                 // Kop surat, telepon, dan penanda tangan diatur di halaman Setting Perusahaan.
                 $kopSurat = \App\Models\Setting::kopSuratDataUri();
@@ -282,7 +317,7 @@
 
                 <tr>
                     <td></td>
-                    <td colspan="3"><p class="disebut"> <br>Selanjutnya disebut sebagai <strong>PIHAK KESATU</strong>. <br> </p></td>
+                    <td colspan="3"><p class="disebut">Selanjutnya disebut sebagai <strong>PIHAK KESATU</strong>.</p></td>
                 </tr>
                 
                 <tr>
@@ -324,7 +359,7 @@
 
                 <tr>
                     <td></td>
-                    <td colspan="3"><br><p class="disebut">Selanjutnya disebut sebagai <strong>PIHAK KEDUA</strong>.</p></td>
+                    <td colspan="3"><p class="disebut">Selanjutnya disebut sebagai <strong>PIHAK KEDUA</strong>.</p></td>
                 </tr>
             </table>
             
@@ -339,48 +374,59 @@
             <table class="rincian">
                 <thead>
                     <tr>
-                        <th rowspan="2" style="width:6%">No.</th>
-                        <th rowspan="2" style="width:34%">Spesifikasi</th>
-                        <th rowspan="2" style="width:12%">Paket</th>
-                        <th colspan="2">Hasil Pemeriksaan Barang</th>
+                        @foreach (['kiri', 'kanan'] as $sisi)
+                            @if ($sisi === 'kanan')
+                                <th rowspan="2" class="jarak" style="width:2%"></th>
+                            @endif
+                            <th rowspan="2" style="width:4%">No.</th>
+                            <th rowspan="2" style="width:15.5%">Spesifikasi</th>
+                            <th rowspan="2" style="width:6%">Jumlah</th>
+                            <th colspan="2">Hasil Pemeriksaan</th>
+                        @endforeach
                     </tr>
                     <tr>
-                        <th>Jumlah</th>
-                        <th>Ukuran</th>
+                        @foreach (['kiri', 'kanan'] as $sisi)
+                            <th style="width:11.5%">Jumlah</th>
+                            <th style="width:11.5%">Ukuran</th>
+                        @endforeach
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td class="center">1.</td>
-                        <td class="item-name">Seragam Nasional beserta Atribut (Topi/Jilbab, Ikat Pinggang, Dasi,
-                            Kaos Kaki)</td>
-                        <td class="center">{{ number_format($jumlahSeragam, 0, ',', '.') }}</td>
-                        <td class="center">Sesuai / Tidak Sesuai</td>
-                        <td class="center">Sesuai / Tidak Sesuai</td>
-                    </tr>
-                    <tr>
-                        <td class="center">2.</td>
-                        <td class="item-name">Tas Sekolah</td>
-                        <td class="center">{{ number_format($jumlahTas, 0, ',', '.') }}</td>
-                        <td class="center">Sesuai / Tidak Sesuai</td>
-                        <td class="center">Sesuai / Tidak Sesuai</td>
-                    </tr>
-                    <tr>
-                        <td class="center">3.</td>
-                        <td class="item-name">Sepatu</td>
-                        <td class="center">{{ number_format($jumlahSepatu, 0, ',', '.') }}</td>
-                        <td class="center">Sesuai / Tidak Sesuai</td>
-                        <td class="center">Sesuai / Tidak Sesuai</td>
-                    </tr>
-                    <tr class="jumlah">
-                        <td colspan="2">Jumlah</td>
-                        <td>{{ number_format($jumlahTotalBarang, 0, ',', '.') }}</td>
-                        <td colspan="2"></td>
+                    @for ($r = 0; $r < $barisRincian; $r++)
+                        <tr>
+                            @foreach (['kiri', 'kanan'] as $sisi)
+                                @if ($sisi === 'kanan')
+                                    <td class="jarak"></td>
+                                @endif
+                                @php $kategori = $rincianBast[$sisi][$r] ?? null; @endphp
+                                @if ($kategori)
+                                    <td class="center">{{ $kategori['no'] }}.</td>
+                                    <td class="item-name">{{ $kategori['nama'] }}</td>
+                                    <td class="center">{{ number_format($kategori['qty'], 0, ',', '.') }}</td>
+                                    <td class="center cek">Sesuai / Tidak Sesuai</td>
+                                    <td class="center cek">{{ $kategori['berukuran'] ? 'Sesuai / Tidak Sesuai' : '-' }}</td>
+                                @else
+                                    <td class="kosong" colspan="5"></td>
+                                @endif
+                            @endforeach
+                        </tr>
+                    @endfor
+                    @if ($rincianBast['jumlah_kategori'] === 0)
+                        <tr>
+                            <td class="center" colspan="11">Belum ada barang yang dipesan.</td>
+                        </tr>
+                    @endif
+                    <tr class="jumlah" style="page-break-before: avoid;">
+                        <td colspan="11">
+                            Jumlah seluruh barang: {{ number_format($rincianBast['total_pcs'], 0, ',', '.') }} pcs
+                            ({{ $rincianBast['jumlah_kategori'] }} kategori)
+                        </td>
                     </tr>
                 </tbody>
             </table>
             <p class="catatan">Catatan: *Coret sesuai hasil pemeriksaan barang.</p>
 
+            <div class="penutup">
             <h2 class="pasal"><u>Pasal 2</u></h2>
             <p class="pasal-body">
                 Sejak Berita Acara Serah Terima ini ditanda tangani, maka PIHAK KEDUA bertanggung jawab atas
@@ -414,39 +460,47 @@
                     <td>{{ $jabatanPenandaTangan }}</td>
                 </tr>
             </table>
+            </div>
         </div>
 
         <script type="text/php">
 if (isset($pdf)) {
-    $pengeluaranPageCount = {{ (int) ($pengeluaranPageCount ?? 0) }};
-    $printedAt = "";
+    $identitas = {!! var_export($identitasBast, true) !!};
 
-    $pdf->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($pengeluaranPageCount, $printedAt) {
-        $font = $fontMetrics->get_font("Arial", "normal");
-        $size = 9;
-        $px2pt = 0.75;
-        $mBot = 15 * $px2pt;
-        $mLeft = 20 * $px2pt;
-        $mRight = 20 * $px2pt;
-        $pageWidth = $canvas->get_width();
-        $pageHeight = $canvas->get_height();
-        $contentWidth = $pageWidth - $mLeft - $mRight;
-        $y = $pageHeight - $mBot - 10;
-
-        if ($pengeluaranPageCount > 0 && $pageNumber <= $pengeluaranPageCount) {
-            $sectionPage = $pageNumber;
-            $sectionPageCount = $pengeluaranPageCount;
-        } else {
-            $sectionPage = $pageNumber - $pengeluaranPageCount;
-            $sectionPageCount = $pageCount - $pengeluaranPageCount;
+    $pdf->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($identitas) {
+        // Satu lembar (yang normal): tanpa kaki halaman.
+        if ($pageCount <= 1) {
+            return;
         }
 
-        $rightText = "";
-        $rightWidth = $fontMetrics->get_text_width($rightText, $font, $size);
-        $x = $mLeft + $contentWidth - $rightWidth;
+        $font = $fontMetrics->get_font("Arial", "normal");
+        $bold = $fontMetrics->get_font("Arial", "bold");
+        $size = 8;
+        $left = 20 * 0.75;
+        $right = $canvas->get_width() - 20 * 0.75;
+        $abu = [0.35, 0.35, 0.35];
 
-        $canvas->text($mLeft, $y, $printedAt, $font, $size, [0, 0, 0]);
-        $canvas->text($x, $y, $rightText, $font, $size, [0, 0, 0]);
+        // Garis tipis, identitas dokumen, dan nomor halaman.
+        $yText = $canvas->get_height() - 18;
+        $canvas->line($left, $yText - 4, $right, $yText - 4, $abu, 0.4);
+        $canvas->text($left, $yText, $identitas, $font, $size, $abu);
+        $hal = "Halaman " . $pageNumber . " dari " . $pageCount;
+        $canvas->text($right - $fontMetrics->get_text_width($hal, $bold, $size), $yText, $hal, $bold, $size, [0, 0, 0]);
+
+        // Kotak paraf kedua pihak di setiap halaman kecuali halaman tanda tangan (terakhir).
+        if ($pageNumber < $pageCount) {
+            $kotakW = 46;
+            $kotakH = 22;
+            $yKotak = $yText - 8 - $kotakH;
+            $x2 = $right - $kotakW;
+            $x1 = $x2 - 8 - $kotakW;
+            $canvas->rectangle($x1, $yKotak, $kotakW, $kotakH, [0, 0, 0], 0.5);
+            $canvas->rectangle($x2, $yKotak, $kotakW, $kotakH, [0, 0, 0], 0.5);
+            $canvas->text($x1 + 3, $yKotak + 2, "Pihak I", $font, 6, $abu);
+            $canvas->text($x2 + 3, $yKotak + 2, "Pihak II", $font, 6, $abu);
+            $label = "Paraf:";
+            $canvas->text($x1 - 6 - $fontMetrics->get_text_width($label, $font, $size), $yKotak + 8, $label, $font, $size, [0, 0, 0]);
+        }
     });
 }
 </script>

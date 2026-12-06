@@ -114,7 +114,8 @@ class RingkasanOrderSekolahTest extends TestCase
             ['nama' => 'TAS SEKOLAH', 'order' => 5, 'diterima' => 0, 'kurang' => 5, 'lebih' => 0, 'dikirim' => 0, 'disortir' => 3, 'belum_disortir' => 2],
         ], $rincian);
 
-        $response = $this->halaman(['status' => 'sorting']);
+        // Sorting baru 11 dari 20, jadi order yang sudah diterima ini masih di Antrian Sorting.
+        $response = $this->halaman(['status' => 'menunggu_sorting']);
         $response->assertSee('Lihat barang (4)');
         $response->assertSee('id="rincian-barang-' . $order['order_id'] . '"', false);
         $response->assertSeeInOrder(['BAJU SMK - UK. M', '10', '6', '4', 'DASI SMK', 'tidak ada di order', 'SEPATU - UK. 40', 'TAS SEKOLAH']);
@@ -316,7 +317,7 @@ class RingkasanOrderSekolahTest extends TestCase
     public function test_dashboard_hanya_menampilkan_lima_kartu_dengan_angka_yang_sama_seperti_laporan(): void
     {
         $order = $this->buatOrder('SMKN SORTING', ['BAJU SMK - UK. M' => 10]);
-        $this->sorting($order, ['BAJU SMK - UK. M' => 5]);
+        $this->sorting($order, ['BAJU SMK - UK. M' => 10]);
         DB::table('customer_orders')->where('id', $order['order_id'])->update(['jumlah_siswa' => 40]);
         $this->buatOrder('SMKN MENUNGGU', ['BAJU SMK - UK. M' => 10]);
 
@@ -341,7 +342,7 @@ class RingkasanOrderSekolahTest extends TestCase
         DB::table('customer_orders')->where('id', $menunggu['order_id'])->update(['jumlah_siswa' => 30]);
         for ($i = 2; $i <= 20; $i++) {
             $order = $this->buatOrder("SMKN SORTING {$i}", ['BAJU SMK - UK. M' => 10]);
-            $this->sorting($order, ['BAJU SMK - UK. M' => 5]);
+            $this->sorting($order, ['BAJU SMK - UK. M' => 10]);
             DB::table('customer_orders')->where('id', $order['order_id'])->update(['jumlah_siswa' => 10]);
         }
 
@@ -386,20 +387,28 @@ class RingkasanOrderSekolahTest extends TestCase
 
         // 12 dari 24.000 siswa (0,05%) tidak tampil 0%, dan sisanya (99,95%) tidak tampil 100%.
         $besar = $this->buatOrder('SMKN BESAR', ['BAJU SMK - UK. M' => 10]);
-        $this->sorting($besar, ['BAJU SMK - UK. M' => 5]);
+        $this->sorting($besar, ['BAJU SMK - UK. M' => 10]);
         DB::table('customer_orders')->where('id', $besar['order_id'])->update(['jumlah_siswa' => 23988]);
         $halaman = $this->halaman();
         $this->assertStringContainsString('>&lt;0,1%</span>', $this->kartuStatus($halaman, 'menunggu_sorting'));
         $this->assertStringContainsString('<span class="angka">23.988</span>', $this->kartuStatus($halaman, 'sorting'));
         $this->assertStringContainsString('>&gt;99,9%</span>', $this->kartuStatus($halaman, 'sorting'));
 
+        // Sorting sebagian belum mengeluarkan order dari Antrian Sorting; baru setelah lengkap.
+        $this->sorting($order, ['BAJU SMK - UK. M' => 5]);
+        $this->assertStringContainsString('>&lt;0,1%</span>', $this->kartuStatus($this->halaman(), 'menunggu_sorting'));
         $this->sorting($order, ['BAJU SMK - UK. M' => 5]);
         $tidakAdaMenunggu = $this->kartuStatus($this->halaman(), 'menunggu_sorting');
         $this->assertStringContainsString('>0%</span>', $tidakAdaMenunggu);
         $this->assertStringContainsString('style="width: 0%"', $tidakAdaMenunggu);
     }
 
-    public function test_status_laporan_mundur_ke_sorting_sampai_total_qty_sorting_klop(): void
+    /**
+     * Sorting & Gudang Transit hanya untuk order yang total qty sortingnya sudah sama
+     * dengan total qty order. Sorting sebagian, lebih, atau yang sebagian dihapus tetap
+     * di Antrian Sorting, walau sudah ada surat jalan atau sudah diterima.
+     */
+    public function test_sorting_gudang_transit_hanya_untuk_order_yang_total_qty_sortingnya_sama_dengan_order(): void
     {
         $this->buatOrder('MENUNGGU', ['BAJU SMK - UK. M' => 10]);
 
@@ -441,36 +450,58 @@ class RingkasanOrderSekolahTest extends TestCase
         $response = $this->halaman(['per_page' => 'all']);
         $this->assertSame([
             'jumlah_sekolah' => 9,
-            'menunggu_sorting' => 1,
-            'sorting' => 6,
+            'menunggu_sorting' => 5,
+            'sorting' => 2,
             'proses_kirim' => 1,
             'selesai' => 1,
             'selesai_belum_klop' => 0,
         ], $response->viewData('ringkasan'));
         $this->assertSame([
-            '' => 9, 'menunggu_sorting' => 1, 'sorting' => 6, 'proses_kirim' => 1, 'selesai' => 1,
+            '' => 9, 'menunggu_sorting' => 5, 'sorting' => 2, 'proses_kirim' => 1, 'selesai' => 1,
         ], $this->sekolahKartu($response));
-        $this->assertSame('sorting', $response->viewData('statusPerOrder')[$diterimaBelumKlop['order_id']]);
-        $this->assertSame('sorting', $response->viewData('statusPerOrder')[$distribusi['order_id']]);
+        $statusPerOrder = $response->viewData('statusPerOrder');
+        foreach ([$kurang, $lebih, $diterimaBelumKlop, $sortirTerhapus] as $order) {
+            $this->assertSame('menunggu_sorting', $statusPerOrder[$order['order_id']], $order['nama']);
+        }
+        foreach ([$tanpaSj, $distribusi] as $order) {
+            $this->assertSame('sorting', $statusPerOrder[$order['order_id']], $order['nama']);
+        }
         $this->assertMatchesRegularExpression(
-            '~<tr>(?:(?!</tr>).)*<td>DITERIMA SORTING KURANG</td>(?:(?!</tr>).)*<span class="badge badge-info">(?:(?!</span>).)*Sorting &amp; Gudang Transit~s',
+            '~<tr>(?:(?!</tr>).)*<td>DITERIMA SORTING KURANG</td>(?:(?!</tr>).)*<span class="badge badge-warning">(?:(?!</span>).)*Antrian Sorting~s',
+            $response->getContent()
+        );
+        $this->assertMatchesRegularExpression(
+            '~<tr>(?:(?!</tr>).)*<td>DISTRIBUSI GABUNGAN</td>(?:(?!</tr>).)*<span class="badge badge-info">(?:(?!</span>).)*Sorting &amp; Gudang Transit~s',
             $response->getContent()
         );
         $this->assertSame(1, preg_match('~<tr>(?:(?!</tr>).)*<td>DITERIMA SORTING KURANG</td>(?:(?!</tr>).)*</tr>~s', $response->getContent(), $barisBelumDikirim));
         $this->assertMatchesRegularExpression('~<td class="text-right">7</td>\s*<td class="text-center">~', $barisBelumDikirim[0]);
         Excel::fake();
-        $this->actingAs($this->admin)->get(route('reports.customer_order.export', ['status' => 'sorting']))->assertOk();
+        $this->actingAs($this->admin)->get(route('reports.customer_order.export', ['status' => 'menunggu_sorting']))->assertOk();
         Excel::assertDownloaded('laporan_order_customer.xlsx', function ($export) use ($diterimaBelumKlop) {
             $order = $export->query()->where('customer_orders.id', $diterimaBelumKlop['order_id'])->firstOrFail();
             $this->assertSame(7, $export->map($order)[6]);
+            $this->assertSame('Antrian Sorting', $export->map($order)[7]);
 
             return true;
         });
-        $this->assertSame(['kota_id' => $kota, 'nama_kota' => 'Kota Uji', 'jumlah' => 3], $response->viewData('ringkasanKota')['sorting'][0]);
+        // Kota Uji: SORTING KURANG dan DITERIMA SORTING KURANG di antrian, DISTRIBUSI GABUNGAN di sorting.
+        $this->assertSame([
+            ['kota_id' => $kota, 'nama_kota' => 'Kota Uji', 'jumlah' => 2],
+            ['kota_id' => null, 'nama_kota' => 'Tanpa kota', 'jumlah' => 3],
+        ], $response->viewData('ringkasanKota')['menunggu_sorting']);
+        $this->assertSame([
+            ['kota_id' => $kota, 'nama_kota' => 'Kota Uji', 'jumlah' => 1],
+            ['kota_id' => null, 'nama_kota' => 'Tanpa kota', 'jumlah' => 1],
+        ], $response->viewData('ringkasanKota')['sorting']);
         $this->assertSame(['kota_id' => null, 'nama_kota' => 'Tanpa kota', 'jumlah' => 1], $response->viewData('ringkasanKota')['proses_kirim'][0]);
         $this->assertEqualsCanonicalizing(
-            ['SORTING TANPA SJ', 'SORTING KURANG', 'SORTING LEBIH', 'DITERIMA SORTING KURANG', 'SORTING TERHAPUS', 'DISTRIBUSI GABUNGAN'],
+            ['SORTING TANPA SJ', 'DISTRIBUSI GABUNGAN'],
             $this->namaSekolah($this->halaman(['status' => 'sorting', 'per_page' => 'all']))
+        );
+        $this->assertEqualsCanonicalizing(
+            ['MENUNGGU', 'SORTING KURANG', 'SORTING LEBIH', 'DITERIMA SORTING KURANG', 'SORTING TERHAPUS'],
+            $this->namaSekolah($this->halaman(['status' => 'menunggu_sorting', 'per_page' => 'all']))
         );
         $this->assertSame(['DISTRIBUSI TOTAL SAMA'], $this->namaSekolah($this->halaman(['status' => 'proses_kirim'])));
         $this->assertSame(['SELESAI KLOP'], $this->namaSekolah($this->halaman(['status' => 'selesai'])));
@@ -478,6 +509,96 @@ class RingkasanOrderSekolahTest extends TestCase
         // Status model dan ringkasan bersama (dashboard) tetap mengikuti alur lamanya.
         $this->assertSame('selesai', CustomerOrder::findOrFail($diterimaBelumKlop['order_id'])->status_order);
         $this->assertSame(1, $this->ringkasan()['selesai_belum_klop']);
+    }
+
+    /**
+     * Kasus pinggir aturan "Sorting & Gudang Transit = sorting 100%": kurang satu pcs,
+     * sorting di beberapa dokumen, baris sorting terhapus, varian, dan order tanpa barang.
+     * Dashboard dan Laporan Order Sekolah harus menampilkan angka yang sama.
+     */
+    public function test_kasus_pinggir_sorting_100_persen_dan_kartu_dashboard_sama_dengan_laporan(): void
+    {
+        $siswa = fn (array $order, int $jumlah) => DB::table('customer_orders')->where('id', $order['order_id'])->update(['jumlah_siswa' => $jumlah]);
+
+        // Kurang satu pcs di satu barang: total 14 dari 15.
+        $kurangSatu = $this->buatOrder('KURANG SATU', ['BAJU SMK - UK. M' => 10, 'TAS SEKOLAH' => 5]);
+        $this->sorting($kurangSatu, ['BAJU SMK - UK. M' => 10]);
+        $this->sorting($kurangSatu, ['TAS SEKOLAH' => 4]);
+        $siswa($kurangSatu, 10);
+
+        // Lengkap lewat dua dokumen sorting.
+        $duaDokumen = $this->buatOrder('DUA DOKUMEN LENGKAP', ['BAJU SMK - UK. M' => 10, 'TAS SEKOLAH' => 5]);
+        $this->sorting($duaDokumen, ['BAJU SMK - UK. M' => 10]);
+        $this->sorting($duaDokumen, ['TAS SEKOLAH' => 5]);
+        $siswa($duaDokumen, 5);
+
+        // Baris sorting yang dihapus tidak ikut dihitung: tinggal 7 dari 10.
+        $barisTerhapus = $this->buatOrder('BARIS SORTING TERHAPUS', ['BAJU SMK - UK. M' => 10]);
+        $pengeluaranId = $this->sorting($barisTerhapus, ['BAJU SMK - UK. M' => 7]);
+        $hapus = $this->barisSorting($pengeluaranId, $this->barang('BAJU SMK - UK. M'), 3, $barisTerhapus['lines']['BAJU SMK - UK. M']);
+        DB::table('pengeluaran_barangs')->where('id', $hapus)->update(['deleted_at' => now()]);
+        $siswa($barisTerhapus, 20);
+
+        // Varian: baris induk tidak ikut dihitung, hanya anaknya.
+        $varian = function (string $nama, array $anakSorting, int $jumlahSiswa) use ($siswa): array {
+            $order = $this->buatOrder($nama, []);
+            $barangId = $this->barang('BAJU SMK');
+            $indukOrder = $this->barisOrder($order, $barangId, 10);
+            $this->barisOrder($order, $barangId, 4, $indukOrder);
+            $this->barisOrder($order, $barangId, 6, $indukOrder);
+            DB::table('customer_orders')->where('id', $order['order_id'])->update(['jumlah_qty' => 10]);
+            $pengeluaranId = $this->pengeluaran($order);
+            $indukSorting = $this->barisSorting($pengeluaranId, $barangId, 10, $indukOrder);
+            foreach ($anakSorting as $qty) {
+                $this->barisSorting($pengeluaranId, $barangId, $qty, null, $indukSorting);
+            }
+            $siswa($order, $jumlahSiswa);
+
+            return $order;
+        };
+        $varianLengkap = $varian('VARIAN LENGKAP', [4, 6], 15);
+        $varianKurang = $varian('VARIAN KURANG', [4, 5], 30);
+
+        // Order tanpa baris barang: 0 = 0 tidak dianggap sorting selesai.
+        $tanpaBarang = $this->buatOrder('TANPA BARANG', []);
+        $siswa($tanpaBarang, 40);
+
+        $laporan = $this->halaman(['per_page' => 'all']);
+        $status = $laporan->viewData('statusPerOrder');
+        foreach ([$kurangSatu, $barisTerhapus, $varianKurang, $tanpaBarang] as $order) {
+            $this->assertSame('menunggu_sorting', $status[$order['order_id']], $order['nama']);
+        }
+        foreach ([$duaDokumen, $varianLengkap] as $order) {
+            $this->assertSame('sorting', $status[$order['order_id']], $order['nama']);
+        }
+
+        $this->assertSame(
+            ['jumlah_sekolah' => 6, 'menunggu_sorting' => 4, 'sorting' => 2, 'proses_kirim' => 0, 'selesai' => 0, 'selesai_belum_klop' => 0],
+            $laporan->viewData('ringkasan')
+        );
+        $this->assertSame(['' => 120, 'menunggu_sorting' => 100, 'sorting' => 20, 'proses_kirim' => 0, 'selesai' => 0], $this->angkaKartu($laporan));
+        $this->assertSame(['' => 6, 'menunggu_sorting' => 4, 'sorting' => 2, 'proses_kirim' => 0, 'selesai' => 0], $this->sekolahKartu($laporan));
+
+        $dashboard = $this->actingAs($this->admin)->get('/dashboard')->assertOk();
+        $this->assertSame($this->angkaKartu($laporan), $this->angkaKartu($dashboard));
+        $this->assertSame($this->sekolahKartu($laporan), $this->sekolahKartu($dashboard));
+
+        // 100 dari 120 siswa = 83,3%; 20 dari 120 = 16,7%.
+        $antrian = $this->kartuStatus($dashboard, 'menunggu_sorting');
+        $this->assertStringContainsString('>83,3%</span>', $antrian);
+        $this->assertStringContainsString('<span>Belum 100%</span>', $antrian);
+        $this->assertStringContainsString('title="Total qty sorting belum sama dengan total qty order', $antrian);
+        $sorting = $this->kartuStatus($dashboard, 'sorting');
+        $this->assertStringContainsString('>16,7%</span>', $sorting);
+        $this->assertStringContainsString('<span>Sorting 100%</span>', $sorting);
+        $this->assertStringContainsString('title="Total qty sorting sudah sama dengan total qty order', $sorting);
+        $this->assertStringContainsString('Sorting &amp; Gudang Transit', $sorting);
+
+        // Melengkapi satu pcs yang kurang langsung memindahkan sekolah ke Sorting & Gudang Transit.
+        $this->sorting($kurangSatu, ['TAS SEKOLAH' => 1]);
+        $setelah = $this->halaman();
+        $this->assertSame('sorting', $setelah->viewData('statusPerOrder')[$kurangSatu['order_id']]);
+        $this->assertSame(['' => 6, 'menunggu_sorting' => 3, 'sorting' => 3, 'proses_kirim' => 0, 'selesai' => 0], $this->sekolahKartu($setelah));
     }
 
     public function test_qty_belum_dikirim_menahan_order_di_sorting_meski_total_sorting_sudah_klop(): void
@@ -532,22 +653,30 @@ class RingkasanOrderSekolahTest extends TestCase
 
     public function test_export_memakai_status_dan_filter_yang_sama_dengan_laporan(): void
     {
-        $kurang = $this->buatOrder('EXPORT SORTING', ['BAJU SMK - UK. M' => 10]);
-        $this->suratJalan($kurang, [$this->sorting($kurang, ['BAJU SMK - UK. M' => 4])]);
+        $antrian = $this->buatOrder('EXPORT ANTRIAN', ['BAJU SMK - UK. M' => 10]);
+        $this->suratJalan($antrian, [$this->sorting($antrian, ['BAJU SMK - UK. M' => 4])]);
+        $sorting = $this->buatOrder('EXPORT SORTING', ['BAJU SMK - UK. M' => 10]);
+        $this->suratJalan($sorting, [$this->sorting($sorting, ['BAJU SMK - UK. M' => 4])]);
+        $this->sorting($sorting, ['BAJU SMK - UK. M' => 6]);
         $klop = $this->buatOrder('EXPORT DISTRIBUSI', ['BAJU SMK - UK. M' => 10]);
         $this->suratJalan($klop, [$this->sorting($klop, ['BAJU SMK - UK. M' => 10])]);
 
-        Excel::fake();
-        $this->actingAs($this->admin)
-            ->get(route('reports.customer_order.export', ['status' => 'sorting']))
-            ->assertOk();
-        Excel::assertDownloaded('laporan_order_customer.xlsx', function ($export) use ($kurang) {
-            $rows = $export->query()->get();
-            $this->assertSame([$kurang['order_id']], $rows->pluck('id')->all());
-            $this->assertSame('Sorting & Gudang Transit', $export->map($rows->first())[7]);
+        foreach ([
+            'sorting' => [$sorting, 'Sorting & Gudang Transit'],
+            'menunggu_sorting' => [$antrian, 'Antrian Sorting'],
+        ] as $status => [$order, $label]) {
+            Excel::fake();
+            $this->actingAs($this->admin)
+                ->get(route('reports.customer_order.export', ['status' => $status]))
+                ->assertOk();
+            Excel::assertDownloaded('laporan_order_customer.xlsx', function ($export) use ($order, $label) {
+                $rows = $export->query()->get();
+                $this->assertSame([$order['order_id']], $rows->pluck('id')->all());
+                $this->assertSame($label, $export->map($rows->first())[7]);
 
-            return true;
-        });
+                return true;
+            });
+        }
     }
 
     public function test_status_laporan_menghitung_baris_anak_aktif_satu_kali(): void
@@ -658,7 +787,7 @@ class RingkasanOrderSekolahTest extends TestCase
         $diKota('MENUNGGU SAMARINDA B', $samarinda);
         $this->buatOrder('MENUNGGU TANPA KOTA', ['BAJU SMK - UK. M' => 10]);
         $sorting = $diKota('SORTING BALIKPAPAN', $balikpapan);
-        $this->sorting($sorting, ['BAJU SMK - UK. M' => 5]);
+        $this->sorting($sorting, ['BAJU SMK - UK. M' => 10]);
         $kirim = $diKota('KIRIM SAMARINDA', $samarinda);
         $this->suratJalan($kirim, [$this->sorting($kirim, ['BAJU SMK - UK. M' => 5])]);
         $this->suratJalan($kirim, [$this->sorting($kirim, ['BAJU SMK - UK. M' => 5])]);
@@ -696,7 +825,7 @@ class RingkasanOrderSekolahTest extends TestCase
         $kedua = $this->buatOrder('TARGET SORTING', ['BAJU SMK - UK. M' => 10]);
         $lain = $this->buatOrder('LAIN', ['BAJU SMK - UK. M' => 10]);
         DB::table('customers')->whereIn('id', [$pertama['customer_id'], $kedua['customer_id'], $lain['customer_id']])->update(['kota_id' => $kotaId]);
-        $this->sorting($kedua, ['BAJU SMK - UK. M' => 5]);
+        $this->sorting($kedua, ['BAJU SMK - UK. M' => 10]);
         DB::table('customer_orders')->where('id', $lain['order_id'])->update(['tanggal' => '2025-01-01']);
 
         $filter = ['search' => 'TARGET', 'tanggal_from' => '2026-01-01', 'status' => 'sorting'];
@@ -716,7 +845,7 @@ class RingkasanOrderSekolahTest extends TestCase
     public function test_label_baru_tampil_di_filter_kartu_dan_baris_tanpa_mengubah_nilai_status(): void
     {
         $sorting = $this->buatOrder('SMKN SORTING', ['BAJU SMK - UK. M' => 10]);
-        $this->sorting($sorting, ['BAJU SMK - UK. M' => 5]);
+        $this->sorting($sorting, ['BAJU SMK - UK. M' => 10]);
         $kirim = $this->buatOrder('SMKN KIRIM', ['BAJU SMK - UK. M' => 10]);
         $this->suratJalan($kirim, [$this->sorting($kirim, ['BAJU SMK - UK. M' => 5])]);
         $this->suratJalan($kirim, [$this->sorting($kirim, ['BAJU SMK - UK. M' => 5])]);
@@ -775,7 +904,7 @@ class RingkasanOrderSekolahTest extends TestCase
     {
         $menunggu = $this->buatOrder('MENUNGGU SISWA', ['BAJU' => 10]);
         $sorting = $this->buatOrder('SORTING SISWA', ['BAJU' => 10]);
-        $this->sorting($sorting, ['BAJU' => 4]);
+        $this->sorting($sorting, ['BAJU' => 10]);
         $distribusi = $this->buatOrder('DISTRIBUSI SISWA', ['BAJU' => 10]);
         $this->suratJalan($distribusi, [$this->sorting($distribusi, ['BAJU' => 10])]);
         $selesai = $this->buatOrder('SELESAI SISWA', ['BAJU' => 10]);

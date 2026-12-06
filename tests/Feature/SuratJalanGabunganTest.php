@@ -9,6 +9,7 @@ use App\Services\SuratJalanGabunganService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use SimpleSoftwareIO\QrCode\Generator;
@@ -665,6 +666,84 @@ class SuratJalanGabunganTest extends TestCase
         $this->assertFalse($induk->fresh()->is_terima);
         $this->assertFalse($anggota->fresh()->is_terima);
         $this->assertSame(0, Media::count());
+    }
+
+    public function test_jabatan_penerima_sampai_100_karakter_diterima(): void
+    {
+        [$induk] = $this->kelompokSiapKirim();
+        $jabatan = 'Wakil Kepala Sekolah Bidang Kurikulum';
+
+        $this->actingAs($this->admin)
+            ->put(route('pengiriman.update', $induk->id), ['jabatan_penerima' => $jabatan] + $this->formKurir(), ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertSame($jabatan, $induk->fresh()->nama_jabatan_penerima);
+    }
+
+    public function test_pesan_validasi_form_kurir_berbahasa_indonesia(): void
+    {
+        [$induk] = $this->kelompokSiapKirim();
+
+        $this->actingAs($this->admin)
+            ->put(route('pengiriman.update', $induk->id), [
+                'nama_penerima' => '',
+                'jabatan_penerima' => str_repeat('a', 101),
+            ] + $this->formKurir(), ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.nama_penerima.0', 'Nama penerima wajib diisi.')
+            ->assertJsonPath('errors.jabatan_penerima.0', 'Jabatan penerima maksimal 100 karakter.');
+
+        $this->assertFalse($induk->fresh()->is_terima);
+    }
+
+    public function test_foto_yang_gagal_terunggah_pesannya_menyebut_urutan_foto(): void
+    {
+        [$induk] = $this->kelompokSiapKirim();
+        // Seperti foto yang melebihi upload_max_filesize di server.
+        $gagal = new UploadedFile(
+            UploadedFile::fake()->image('wajah.jpg')->getPathname(),
+            'wajah.jpg',
+            'image/jpeg',
+            UPLOAD_ERR_INI_SIZE,
+            true
+        );
+
+        $response = $this->actingAs($this->admin)
+            ->put(route('pengiriman.update', $induk->id), [
+                'photos' => [$gagal, UploadedFile::fake()->image('sekolah.jpg')],
+            ] + $this->formKurir(), ['Accept' => 'application/json'])
+            ->assertStatus(422);
+
+        $this->assertSame(
+            ['Foto ke-1 gagal terunggah ke server. Kirim ulang; kalau tetap gagal, ambil ulang fotonya.'],
+            $response->json('errors')['photos.0']
+        );
+        $this->assertFalse($induk->fresh()->is_terima);
+    }
+
+    public function test_error_saat_menyimpan_dicatat_dengan_kode_ref_yang_tampil_di_layar(): void
+    {
+        [$induk] = $this->kelompokSiapKirim();
+        $this->partialMock(SuratJalanGabunganService::class, function ($mock) {
+            $mock->shouldReceive('selesaikanAnggota')->andThrow(new \RuntimeException('Disk penuh'));
+        });
+        Log::spy();
+
+        $response = $this->actingAs($this->admin)
+            ->put(route('pengiriman.update', $induk->id), $this->formKurir(), ['Accept' => 'application/json'])
+            ->assertStatus(500)
+            ->assertJsonPath('message', 'Gagal konfirmasi: Disk penuh');
+
+        $ref = $response->json('ref');
+        $this->assertMatchesRegularExpression('/^[A-Z0-9]{6}$/', $ref);
+        Log::shouldHaveReceived('error')->once()->withArgs(
+            fn ($pesan, $konteks) => $pesan === 'Gagal konfirmasi pengiriman'
+                && $konteks['ref'] === $ref
+                && (int) $konteks['surat_jalan_id'] === $induk->id
+                && $konteks['exception'] instanceof \RuntimeException
+        );
+        $this->assertFalse($induk->fresh()->is_terima);
     }
 
     public function test_scan_qr_anggota_diarahkan_ke_form_induk(): void

@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\Barang;
+use App\Models\SatuanBarang;
 use App\Models\BarangVarian;
 use App\Support\BarangColumns;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -62,6 +63,7 @@ class BarangsImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     {
         $payloads = [];
         $seenBarcodes = [];
+        $aturanSatuan = SatuanBarang::aturan();
 
         foreach ($rows as $index => $row) {
             $data = $this->normalizeRow($row->toArray());
@@ -74,7 +76,7 @@ class BarangsImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             $validator = Validator::make($data, [
                 'barcode' => ['required', 'string', 'max:255'],
                 'nama_barang' => ['required', 'string', 'max:255'],
-                'satuan' => ['nullable', 'string', 'max:255'],
+                'satuan' => ['nullable', 'string', 'max:255', $aturanSatuan],
                 'deskripsi' => ['nullable', 'string'],
             ], [
                 'barcode.required' => 'Barcode wajib diisi.',

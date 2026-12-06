@@ -6,6 +6,7 @@
 @push('css')
 <style>
     @include('reporting.customer_order_report.partials.status_card_styles')
+    @include('dashboard.partials.progres_sorting_styles')
 </style>
 @endpush
 
@@ -32,6 +33,7 @@
                 </div>
             @endif
             @include('reporting.customer_order_report.partials.status_cards')
+            @include('dashboard.partials.progres_sorting')
             @if ($ringkasanProyek)
                 @include('dashboard._ringkasan_proyek')
             @endif

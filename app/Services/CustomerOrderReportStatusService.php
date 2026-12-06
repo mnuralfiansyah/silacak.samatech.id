@@ -25,6 +25,11 @@ class CustomerOrderReportStatusService
      * Kartu, filter, baris, dan rangkuman kota memakai klasifikasi yang sama.
      * Qty dibandingkan sebagai total order, bukan per barang atau varian.
      *
+     * Sorting & Gudang Transit hanya untuk order yang sortingnya sudah 100%: total qty
+     * sorting sama persis dengan total qty order. Order yang baru sebagian disortir
+     * (atau qty sortingnya tidak sama dengan order) tetap di Antrian Sorting, apa pun
+     * keadaan surat jalan dan penerimaannya.
+     *
      * @return array{status: array<int, string>, ids: array<string, list<int>>, ringkasan: array<string, int>, siswaPerStatus: array<string, int>}
      */
     public function klasifikasi(Builder $orders): array
@@ -64,7 +69,7 @@ class CustomerOrderReportStatusService
                     $status = RingkasanOrderSekolahService::SELESAI;
                 } elseif ($sortingKlop && $pengirimanLengkap && isset($adaSuratJalan[$id])) {
                     $status = RingkasanOrderSekolahService::PROSES_KIRIM;
-                } elseif ($jumlahSortir > 0 || isset($adaSuratJalan[$id]) || $order->diterima_at !== null) {
+                } elseif ($sortingKlop) {
                     $status = RingkasanOrderSekolahService::SORTING;
                 } else {
                     $status = RingkasanOrderSekolahService::MENUNGGU_SORTING;

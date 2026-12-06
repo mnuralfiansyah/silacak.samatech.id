@@ -74,6 +74,8 @@ class LaporanProgresService
         'baju olahraga' => self::SERAGAM,
         'celana olahraga' => self::SERAGAM,
         'batik' => self::SERAGAM,
+        'batik pria' => self::SERAGAM,
+        'batik wanita' => self::SERAGAM,
         'rompi' => self::SERAGAM,
         'gamis' => self::SERAGAM,
         'tas' => self::TAS,

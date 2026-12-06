@@ -32,6 +32,7 @@ use App\Http\Controllers\Repacking\PecahKoliController;
 use App\Http\Controllers\Repacking\RepackingController;
 use App\Http\Controllers\QRCodeController;
 use App\Http\Controllers\Master\BarangController;
+use App\Http\Controllers\Master\SatuanBarangController;
 use App\Http\Controllers\Master\VendorController;
 use App\Http\Controllers\Master\CustomerController;
 use App\Http\Controllers\Master\GudangController;
@@ -218,6 +219,10 @@ Route::prefix('outbound')->middleware(['auth'])->group(function () {
     Route::get('customer_orders/{id}/print', [CustomerOrderController::class, 'printPdf'])
         ->middleware('permission:view.customer_orders')
         ->name('customer_orders.print');
+    // Cetak BAST per kategori barang yang dipesan, langsung dari Order Sekolah.
+    Route::get('customer_orders/{id}/bast', [CustomerOrderController::class, 'printBast'])
+        ->middleware('permission:view.customer_orders')
+        ->name('customer_orders.print_bast');
 
     // Serah Terima BAST & tanda terima ke penyedia
     Route::get('basts/sekolah', [BastController::class, 'sekolah'])
@@ -516,6 +521,7 @@ Route::prefix('master')->middleware(['auth'])->group(function () {
         ->name('kategori_barangs.export')
         ->middleware('permission:view.kategori_barangs');
     Route::resource('kategori_barangs', KategoriBarangController::class)->middleware('permission:view.kategori_barangs,create.kategori_barangs,edit.kategori_barangs,delete.kategori_barangs');
+    Route::resource('satuan_barangs', SatuanBarangController::class)->except('show');
 
 
 

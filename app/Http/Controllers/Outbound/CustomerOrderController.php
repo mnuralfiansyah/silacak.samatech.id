@@ -12,10 +12,13 @@ use App\Models\CustomerOrderBarang;
 use App\Models\CustomerOrderSiswa;
 use App\Models\EkstraOrder;
 use App\Models\KategoriBarang;
+use App\Models\SuratJalanCustomer;
+use App\Services\RincianBastService;
 use Auth;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -332,6 +335,53 @@ class CustomerOrderController extends Controller
         $filename = 'CO-'.($co->nomor ?: $co->id).'.pdf';
 
         return $pdf->stream($filename);
+    }
+
+    /**
+     * Cetak BAST (Berita Acara Serah Terima Barang) satu order sekolah, rinciannya per
+     * kategori barang yang dipesan. Isinya sama dengan BAST yang dicetak dari surat jalan.
+     */
+    public function printBast(string $id, RincianBastService $rincianBast)
+    {
+        $co = $this->applyPenyediaScope(
+            CustomerOrder::with([
+                'customer' => fn ($query) => $query->withTrashed(),
+                'barangs',
+            ]),
+            Auth::user()
+        )->findOrFail($id);
+
+        try {
+            // Penerima (kepala sekolah) diambil dari surat jalan terbaru order ini bila sudah
+            // diisi, sama seperti BAST dari surat jalan; selain itu dari data sekolah.
+            $sj = new SuratJalanCustomer();
+            $sj->nama_kepala_sekolah = SuratJalanCustomer::query()
+                ->where('customer_order_id', $co->id)
+                ->whereNotNull('nama_kepala_sekolah')
+                ->where('nama_kepala_sekolah', '!=', '')
+                ->latest('id')
+                ->value('nama_kepala_sekolah');
+            $sj->setRelation('customer', $co->customer);
+            $sj->setRelation('customerOrder', $co);
+
+            [$isiPdf] = $rincianBast->renderPdf([
+                'sj' => $sj,
+                'rincianBast' => $rincianBast->dariOrder($co),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('customer_orders.index')
+                ->with('error', 'BAST gagal dicetak. Silakan coba lagi atau hubungi admin.');
+        }
+
+        $namaSekolah = (string) (optional($co->customer)->nama_customer ?: $co->nama_customer);
+        $filename = 'BAST-' . (Str::slug($namaSekolah) ?: $co->id) . '.pdf';
+
+        return response($isiPdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+        ]);
     }
 
     private function buildCategorySummaries(CustomerOrder $co)

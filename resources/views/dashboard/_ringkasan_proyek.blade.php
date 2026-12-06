@@ -22,6 +22,7 @@
                         <th class="text-right">Sekolah</th>
                         <th class="text-right">Siswa</th>
                         <th style="min-width:180px">Progres siswa</th>
+                        <th class="text-right" title="Qty sudah disortir dibanding qty order">Tersortir</th>
                         <th class="text-right">Selesai</th>
                         <th class="text-right">BAST</th>
                         <th></th>
@@ -50,6 +51,11 @@
                                     @endforeach
                                 </div>
                             </td>
+                            @php $sorting = $baris['sorting']; @endphp
+                            <td class="text-right" style="white-space:nowrap">
+                                {{ \App\Services\LaporanSortingService::teksPersen($sorting['sudah'], $sorting['order']) }}%<br>
+                                <small class="text-muted">{{ $angka($sorting['sekolah']['lengkap']) }}/{{ $angka($sorting['sekolah']['semua']) }} sekolah 100%</small>
+                            </td>
                             <td class="text-right">{{ number_format($persen(\App\Services\RingkasanOrderSekolahService::SELESAI), 1, ',', '.') }}%</td>
                             <td class="text-right">{{ $angka($baris['bast']) }}</td>
                             <td class="text-right" style="white-space:nowrap">
@@ -63,7 +69,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted">
+                            <td colspan="8" class="text-center text-muted">
                                 Belum ada proyek. <a href="{{ route('proyek.create') }}">Tambah proyek</a>.
                             </td>
                         </tr>

@@ -237,7 +237,6 @@
             font-size: .875rem;
             min-width: 160px;
             z-index: 1060 !important;
-            position: absolute !important;
         }
 
         .dropdown-item {

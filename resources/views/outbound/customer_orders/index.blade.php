@@ -259,6 +259,10 @@
                             <a class="dropdown-item" href="{{ route('customer_orders.show', $co->id) }}">
                               <i class="fas fa-eye text-info"></i> Detail
                             </a>
+                            <a class="dropdown-item" href="{{ route('customer_orders.print_bast', $co->id) }}"
+                               target="_blank" rel="noopener">
+                              <i class="fas fa-file-signature text-danger"></i> Cetak BAST
+                            </a>
                           @endcan
 
                           @can('edit.customer_orders')

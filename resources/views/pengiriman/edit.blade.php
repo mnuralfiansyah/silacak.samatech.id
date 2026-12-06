@@ -200,6 +200,37 @@
         @media (max-width: 576px) {
             .button-group { flex-direction: column; }
         }
+        .progres-kirim {
+            height: 10px;
+            border-radius: 999px;
+            background: #e5e7eb;
+            overflow: hidden;
+        }
+        .progres-kirim .isi {
+            width: 0;
+            height: 100%;
+            background: #2563eb;
+            transition: width 0.2s ease;
+        }
+        /* Detail di pesan gagal kirim, untuk dianalisa admin dari screenshot. */
+        .detail-kendala {
+            margin-top: 1rem;
+            padding: 0.6rem 0.75rem;
+            border-radius: 8px;
+            background: #f1f5f9;
+            color: #334155;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.72rem;
+            line-height: 1.45;
+            text-align: left;
+            word-break: break-word;
+        }
+        .detail-kendala .judul-detail {
+            margin-bottom: 0.25rem;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-weight: 700;
+            color: #0f172a;
+        }
     </style>
 </head>
 
@@ -262,7 +293,8 @@
                             <hr>
                         </div>
                         <div class="card-body p-4">
-                            <form id="deliveryForm" enctype="multipart/form-data">
+                            {{-- novalidate: kesalahan isian ditampilkan sebagai popup oleh skrip di bawah. --}}
+                            <form id="deliveryForm" enctype="multipart/form-data" novalidate>
                                 @csrf
                                 @method('PUT')
                                 
@@ -274,13 +306,13 @@
 
                                 <div class="form-group">
                                     <label for="jabatanPenerima">Jabatan Penerima</label>
-                                    <input type="text" class="form-control" id="jabatanPenerima" name="jabatan_penerima" placeholder="Masukkan jabatan penerima" required>
+                                    <input type="text" class="form-control" id="jabatanPenerima" name="jabatan_penerima" placeholder="Masukkan jabatan penerima" maxlength="100" required>
                                 </div>
 
                                 <!-- Nomor HP Penerima -->
                                 <div class="form-group">
                                     <label for="nomorHpPenerima">Nomor HP Penerima</label>
-                                    <input type="tel" class="form-control" id="nomorHpPenerima" pattern="^(08|628)[0-9]{9,11}$" name="nomor_hp_penerima" placeholder="Masukkan nomor HP 08xxxxxxxxxx" required>
+                                    <input type="tel" class="form-control" id="nomorHpPenerima" inputmode="tel" maxlength="20" name="nomor_hp_penerima" placeholder="Masukkan nomor HP 08xxxxxxxxxx" required>
                                 </div>
 
                                 <!-- Nama Kepala Sekolah -->
@@ -292,7 +324,7 @@
                                 <!-- Nomor HP Kepala Sekolah -->
                                 <div class="form-group">
                                     <label for="nomorHpKepala">Nomor HP Kepala Sekolah</label>
-                                    <input type="tel" class="form-control" id="nomorHpKepala" pattern="^(08|628)[0-9]{9,11}$" name="nomor_hp_kepala" placeholder="Masukkan nomor HP 08xxxxxxxxxx" required>
+                                    <input type="tel" class="form-control" id="nomorHpKepala" inputmode="tel" maxlength="20" name="nomor_hp_kepala" placeholder="Masukkan nomor HP 08xxxxxxxxxx" required>
                                 </div>
 
                                 <!-- Hidden GPS Fields -->
@@ -370,7 +402,10 @@
                     url: sesiUrl,
                     type: 'GET',
                     dataType: 'json',
-                    cache: false
+                    cache: false,
+                    // Jangan sampai tombol Konfirmasi tertahan selamanya di sini
+                    // saat sinyal lemah; kalau gagal, kiriman tetap dilanjutkan.
+                    timeout: 20000
                 }).then(function (data) {
                     if (data) { pasangToken(data.token); }
                     return data;
@@ -677,10 +712,396 @@
                 }
             });
 
+            // ---- Pemeriksaan isian ---------------------------------------------
+            // Form memakai novalidate. Gelembung peringatan bawaan browser kecil
+            // dan mudah terlewat (di sebagian HP tidak muncul sama sekali), jadi
+            // tombol Konfirmasi terlihat seperti tidak bereaksi. Semua kesalahan
+            // isian ditampilkan sebagai popup dari sini.
+
+            // Spasi, strip, titik, dan kurung dibuang; awalan +62 / 62 jadi 0.
+            // "0812-3456-7890" dan "+62 812 3456 7890" sama-sama jadi 081234567890.
+            function rapikanNomorHp(nilai) {
+                var nomor = String(nilai || '').replace(/[\s\-.()]/g, '');
+                if (nomor.indexOf('+62') === 0) {
+                    nomor = '0' + nomor.slice(3);
+                } else if (nomor.indexOf('62') === 0) {
+                    nomor = '0' + nomor.slice(2);
+                } else if (nomor.charAt(0) === '8') {
+                    nomor = '0' + nomor;
+                }
+                return nomor;
+            }
+
+            // Nomor HP Indonesia: 08 lalu 8-11 angka, jadi 10-13 digit.
+            function nomorHpSah(nomor) {
+                return /^08[0-9]{8,11}$/.test(nomor);
+            }
+
+            $('#nomorHpPenerima, #nomorHpKepala').on('blur', function() {
+                if (this.value) { this.value = rapikanNomorHp(this.value); }
+            });
+
+            $('#deliveryForm').on('input', '.is-invalid', function() {
+                $(this).removeClass('is-invalid');
+            });
+
+            function periksaIsian() {
+                var masalah = [];
+                var $pertama = null;
+
+                function tandai($kolom, pesan) {
+                    $kolom.addClass('is-invalid');
+                    masalah.push(pesan);
+                    $pertama = $pertama || $kolom;
+                }
+
+                [
+                    ['#namaPenerima', 'Nama penerima'],
+                    ['#jabatanPenerima', 'Jabatan penerima'],
+                    ['#nomorHpPenerima', 'Nomor HP penerima', true],
+                    ['#namaKepala', 'Nama kepala sekolah'],
+                    ['#nomorHpKepala', 'Nomor HP kepala sekolah', true]
+                ].forEach(function(kolom) {
+                    var $kolom = $(kolom[0]);
+                    var nilai = $.trim($kolom.val());
+
+                    if (kolom[2] && nilai) { nilai = rapikanNomorHp(nilai); }
+                    $kolom.val(nilai);
+
+                    if (!nilai) {
+                        tandai($kolom, kolom[1] + ' belum diisi.');
+                    } else if (kolom[2] && !nomorHpSah(nilai)) {
+                        tandai($kolom, kolom[1] + ' "' + nilai + '" tidak sesuai. Contoh: 081234567890.');
+                    }
+                });
+
+                return { masalah: masalah, pertama: $pertama };
+            }
+
+            // ---- Pesan gagal ---------------------------------------------------
+            var $btnSubmit = $('#btnSubmit');
+            var nomorSuratJalan = @json($shipment->nomor_surat_jalan ?: ('#' . $shipment->id));
+
+            function pulihkanTombol() {
+                $btnSubmit.prop('disabled', false);
+                $btnSubmit.find('.btn-text').removeClass('d-none');
+                $btnSubmit.find('.spinner-border').addClass('d-none');
+            }
+
+            function esc(teks) {
+                return $('<div>').text(teks == null ? '' : String(teks)).html();
+            }
+
+            function formatMb(byte) {
+                return (byte / 1048576).toFixed(1).replace('.', ',') + ' MB';
+            }
+
+            function formatDurasi(ms) {
+                var detik = Math.round(ms / 1000);
+                return detik < 60 ? detik + ' dtk' : Math.floor(detik / 60) + ' mnt ' + (detik % 60) + ' dtk';
+            }
+
+            function infoSinyal() {
+                var koneksi = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                var teks = navigator.onLine === false ? 'offline' : 'online';
+                if (koneksi && koneksi.effectiveType) { teks += ', ' + koneksi.effectiveType; }
+                if (koneksi && koneksi.downlink) { teks += ', ±' + koneksi.downlink + ' Mbps'; }
+                return teks;
+            }
+
+            // Judul atau potongan teks dari jawaban yang bukan JSON, misalnya
+            // "503 Service Unavailable" dari server.
+            function cuplikanJawaban(xhr) {
+                var teks = String((xhr && xhr.responseText) || '');
+                var judul = teks.match(/<title[^>]*>([^<]*)<\/title>/i);
+                if (judul && $.trim(judul[1])) { return $.trim(judul[1]); }
+                teks = $.trim(teks.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '));
+                return teks ? teks.slice(0, 100) : '(kosong)';
+            }
+
+            function daftarPesanError(errors) {
+                var semua = [];
+                $.each(errors || {}, function(_, pesan) {
+                    [].concat(pesan).forEach(function(p) {
+                        if (semua.indexOf(p) === -1) { semua.push(p); }
+                    });
+                });
+                return semua;
+            }
+
+            function daftarHtml(daftar) {
+                return '<ul class="text-left mt-2 mb-0 pl-3">'
+                    + daftar.map(function(p) { return '<li>' + esc(p) + '</li>'; }).join('')
+                    + '</ul>';
+            }
+
+            // Kotak detail di setiap pesan gagal kirim. Isinya cukup untuk
+            // dianalisa admin dari screenshot yang dikirim kurir.
+            function kotakDetail(info) {
+                var baris = [
+                    ['Kode', info.kode],
+                    ['Tahap', info.tahap],
+                    ['Kiriman', info.kiriman],
+                    ['Sinyal', infoSinyal()],
+                    ['Surat jalan', nomorSuratJalan],
+                    ['Waktu', new Date().toLocaleString('id-ID')],
+                    ['Jawaban server', info.server],
+                    ['Ref', info.ref],
+                    ['Browser', navigator.userAgent]
+                ];
+
+                return '<div class="detail-kendala"><div class="judul-detail">Detail untuk admin</div>'
+                    + baris.filter(function(b) { return b[1]; }).map(function(b) {
+                        return '<div><b>' + b[0] + ':</b> ' + esc(b[1]) + '</div>';
+                    }).join('')
+                    + '</div>';
+            }
+
+            function tampilkanGagal(judul, pesanHtml, info, bisaKirimUlang) {
+                pulihkanTombol();
+                Swal.fire({
+                    icon: 'error',
+                    title: judul,
+                    html: '<div>' + pesanHtml + '</div>' + kotakDetail(info),
+                    showCancelButton: bisaKirimUlang,
+                    confirmButtonText: bisaKirimUlang ? 'Kirim Ulang' : 'Tutup',
+                    cancelButtonText: 'Tutup'
+                }).then(function(hasil) {
+                    if (bisaKirimUlang && hasil.isConfirmed) {
+                        $('#deliveryForm').trigger('submit');
+                    }
+                });
+            }
+
+            // ---- Progres kirim -------------------------------------------------
+            function tampilkanProgres(teks) {
+                Swal.fire({
+                    title: 'Mengirim Data',
+                    html: '<div id="progresTeks" class="small text-muted mb-2">' + esc(teks) + '</div>'
+                        + '<div class="progres-kirim"><div id="progresIsi" class="isi"></div></div>'
+                        + '<div class="small text-muted mt-2">Jangan tutup halaman ini sampai selesai.</div>',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false
+                });
+            }
+
+            function perbaruiProgres(teks, persen) {
+                $('#progresTeks').text(teks);
+                if (typeof persen === 'number') { $('#progresIsi').css('width', persen + '%'); }
+            }
+
+            // Kiriman dianggap macet bila tidak ada data yang terkirim selama 60
+            // detik, dan server dianggap tidak menjawab bila 2 menit setelah semua
+            // data terkirim belum ada balasan.
+            var BATAS_MACET_MS = 60 * 1000;
+            var BATAS_TUNGGU_SERVER_MS = 2 * 60 * 1000;
+            // Browser yang tidak melaporkan progres upload hanya diberi batas total.
+            var BATAS_TANPA_PROGRES_MS = 5 * 60 * 1000;
+
+            var KIRIM_ULANG = ' Isian dan foto tidak hilang. Tekan <b>Kirim Ulang</b>.';
+            var MUNGKIN_TERSIMPAN = ' Kalau ternyata sudah tersimpan, sistem akan memberi tahu.';
+
+            function kirimData(fd, bolehUlang, ringkasan) {
+                // Pakai token terbaru yang ada di halaman saat ini.
+                if (fd.set) { fd.set('_token', $('meta[name="csrf-token"]').attr('content')); }
+
+                var mulai = Date.now();
+                var terakhirBergerak = mulai;
+                var terkirim = 0;
+                var total = ringkasan.ukuran;
+                var bisaDipantau = false;
+                var uploadSelesaiPada = null;
+                var alasanBatal = null;
+
+                tampilkanProgres('Mulai mengirim ' + ringkasan.jumlahFoto + ' foto (' + formatMb(ringkasan.ukuran) + ')…');
+
+                var permintaan = $.ajax({
+                    url: '{{ route("pengiriman.update", $shipment->id) }}',
+                    type: 'POST',
+                    data: fd,
+                    processData: false,
+                    contentType: false,
+                    xhr: function() {
+                        var xhr = $.ajaxSettings.xhr();
+                        if (xhr.upload) {
+                            bisaDipantau = true;
+                            xhr.upload.addEventListener('progress', function(ev) {
+                                terakhirBergerak = Date.now();
+                                if (ev.lengthComputable && ev.total) {
+                                    terkirim = ev.loaded;
+                                    total = ev.total;
+                                    var persen = Math.min(100, Math.round(ev.loaded / ev.total * 100));
+                                    perbaruiProgres('Mengirim… ' + persen + '% (' + formatMb(ev.loaded) + ' dari ' + formatMb(ev.total) + ')', persen);
+                                }
+                            });
+                            xhr.upload.addEventListener('load', function() {
+                                uploadSelesaiPada = Date.now();
+                                perbaruiProgres('Semua data terkirim, menunggu jawaban server…', 100);
+                            });
+                        }
+                        return xhr;
+                    }
+                });
+
+                // Selama layar terkunci atau pindah aplikasi, browser bisa menahan
+                // laporan progres. Waktu itu tidak dihitung sebagai macet.
+                function saatTerlihat() {
+                    if (!document.hidden) { terakhirBergerak = Date.now(); }
+                }
+                document.addEventListener('visibilitychange', saatTerlihat);
+
+                var pengawas = setInterval(function() {
+                    if (document.hidden) { return; }
+                    var sekarang = Date.now();
+                    if (uploadSelesaiPada) {
+                        if (sekarang - uploadSelesaiPada > BATAS_TUNGGU_SERVER_MS) {
+                            alasanBatal = 'tidak_dijawab';
+                            permintaan.abort();
+                        }
+                    } else if (bisaDipantau) {
+                        if (sekarang - terakhirBergerak > BATAS_MACET_MS) {
+                            alasanBatal = 'macet';
+                            permintaan.abort();
+                        }
+                    } else if (sekarang - mulai > BATAS_TANPA_PROGRES_MS) {
+                        alasanBatal = 'tidak_dijawab';
+                        permintaan.abort();
+                    }
+                }, 2000);
+
+                permintaan.always(function() {
+                    clearInterval(pengawas);
+                    document.removeEventListener('visibilitychange', saatTerlihat);
+                });
+
+                function tahap() {
+                    if (uploadSelesaiPada) { return 'menunggu jawaban server (data 100% terkirim)'; }
+                    if (terkirim > 0 && total) {
+                        return 'mengirim ' + Math.round(terkirim / total * 100) + '% (' + formatMb(terkirim) + ' dari ' + formatMb(total) + ')';
+                    }
+                    return 'mulai mengirim (belum ada data yang terkirim)';
+                }
+
+                function info(kode, server, ref) {
+                    return {
+                        kode: kode,
+                        tahap: tahap(),
+                        kiriman: ringkasan.jumlahFoto + ' foto, ' + formatMb(ringkasan.ukuran) + ', ' + formatDurasi(Date.now() - mulai),
+                        server: server,
+                        ref: ref
+                    };
+                }
+
+                function jawabanTakDikenal(xhr) {
+                    tampilkanGagal('Jawaban Server Tidak Dikenali',
+                        'Server membalas dengan halaman yang tidak dikenali, jadi belum pasti datanya tersimpan.' + KIRIM_ULANG + MUNGKIN_TERSIMPAN,
+                        info('HTTP ' + xhr.status + ' (bukan jawaban aplikasi)', cuplikanJawaban(xhr)), true);
+                }
+
+                permintaan.done(function(response, status, xhr) {
+                    if (response && response.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Pengiriman Dikonfirmasi!',
+                            text: response.message || 'Data pengiriman beserta ' + ringkasan.jumlahFoto + ' foto telah berhasil disimpan.',
+                            confirmButtonText: 'OK'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.href = response.redirect || '{{ route("pengiriman.show", $shipment->id) }}';
+                            }
+                        });
+                        return;
+                    }
+
+                    // Berstatus berhasil tapi isinya bukan jawaban aplikasi ini,
+                    // misalnya halaman "kuota habis" dari operator.
+                    jawabanTakDikenal(xhr);
+                });
+
+                permintaan.fail(function(xhr, textStatus) {
+                    // Token CSRF basi padahal sesinya masih hidup: ambil
+                    // token baru lalu kirim ulang sekali. Kurir tidak perlu
+                    // tahu, dan isian beserta fotonya tidak hilang.
+                    if ((xhr.status === 409 || xhr.status === 419) && bolehUlang) {
+                        segarkanSesi().then(function() { kirimData(fd, false, ringkasan); });
+                        return;
+                    }
+
+                    // Sesi PIN kurir habis di tengah pengisian: minta PIN lagi.
+                    if (xhr.status === 401 && xhr.responseJSON && xhr.responseJSON.redirect) {
+                        pulihkanTombol();
+                        keHalamanPin(xhr.responseJSON.message, xhr.responseJSON.redirect);
+                        return;
+                    }
+
+                    var json = xhr.responseJSON || null;
+
+                    if (alasanBatal === 'macet') {
+                        tampilkanGagal('Pengiriman Macet',
+                            'Tidak ada data yang terkirim selama ' + (BATAS_MACET_MS / 1000) + ' detik, biasanya karena sinyal lemah. '
+                                + 'Cari tempat dengan sinyal lebih baik.' + KIRIM_ULANG,
+                            info('MACET'), true);
+                        return;
+                    }
+
+                    if (alasanBatal === 'tidak_dijawab') {
+                        tampilkanGagal('Server Tidak Menjawab',
+                            'Server belum menjawab setelah ditunggu lama.' + KIRIM_ULANG + MUNGKIN_TERSIMPAN,
+                            info('TIDAK DIJAWAB'), true);
+                        return;
+                    }
+
+                    if (xhr.status === 0) {
+                        var offline = navigator.onLine === false;
+                        tampilkanGagal(offline ? 'Internet Tidak Tersambung' : 'Koneksi Terputus',
+                            (offline ? 'HP sedang tidak tersambung ke internet.' : 'Koneksi terputus saat mengirim data.') + KIRIM_ULANG + MUNGKIN_TERSIMPAN,
+                            info(offline ? 'OFFLINE' : 'PUTUS'), true);
+                        return;
+                    }
+
+                    // Total kiriman melebihi batas server (post_max_size).
+                    if (xhr.status === 413) {
+                        tampilkanGagal('Foto Terlalu Besar',
+                            'Ukuran foto melebihi batas unggah server. Hapus satu foto lalu ambil ulang dengan resolusi lebih kecil, atau hubungi admin.',
+                            info('HTTP 413', json && json.message ? json.message : cuplikanJawaban(xhr)), false);
+                        return;
+                    }
+
+                    if (textStatus === 'parsererror') {
+                        jawabanTakDikenal(xhr);
+                        return;
+                    }
+
+                    // Isian ditolak server: perlu diperbaiki dulu, bukan dikirim ulang.
+                    if (xhr.status === 422 && json) {
+                        var daftar = daftarPesanError(json.errors);
+                        tampilkanGagal('Data Belum Bisa Disimpan',
+                            esc(json.message || 'Data tidak valid') + (daftar.length ? daftarHtml(daftar) : ''),
+                            info('HTTP 422', json.message), false);
+                        return;
+                    }
+
+                    // Jawaban aplikasi yang membawa pesan, misalnya error saat menyimpan.
+                    if (json && json.message) {
+                        tampilkanGagal('Gagal Menyimpan', esc(json.message) + '<br>' + $.trim(KIRIM_ULANG),
+                            info('HTTP ' + xhr.status, json.message, json.ref), true);
+                        return;
+                    }
+
+                    // Halaman error dari server, bukan dari aplikasi: misalnya proses
+                    // PHP dihentikan karena kiriman terlalu lama, atau server sibuk.
+                    tampilkanGagal('Server Bermasalah',
+                        'Server membalas dengan error (kode ' + xhr.status + ').' + KIRIM_ULANG
+                            + ' Kalau terus terjadi, kirim screenshot ini ke admin.',
+                        info('HTTP ' + xhr.status + (xhr.statusText ? ' ' + xhr.statusText : ''), cuplikanJawaban(xhr)), true);
+                });
+            }
+
             // Form submit dengan AJAX
             $('#deliveryForm').on('submit', function(e) {
                 e.preventDefault();
-                
+
                 // Validasi GPS
                 if (!locationObtained || !$('#latitude').val() || !$('#longitude').val()) {
                     Swal.fire({
@@ -695,24 +1116,20 @@
                     });
                     return;
                 }
-                
-                var namaPenerima = $('#namaPenerima').val();
-                var jabatanPenerima = $('#jabatanPenerima').val();
-                var nomorHpPenerima = $('#nomorHpPenerima').val();
-                var namaKepala = $('#namaKepala').val();
-                var nomorHpKepala = $('#nomorHpKepala').val();
-                var photoCount = selectedFiles.length;
 
-                if (!jabatanPenerima || !namaPenerima || !nomorHpPenerima || !namaKepala || !nomorHpKepala) {
+                var hasilPeriksa = periksaIsian();
+                if (hasilPeriksa.masalah.length) {
                     Swal.fire({
                         icon: 'warning',
-                        title: 'Data Belum Lengkap',
-                        text: 'Silakan isi semua field terlebih dahulu'
+                        title: 'Isian Belum Benar',
+                        html: daftarHtml(hasilPeriksa.masalah)
+                    }).then(function() {
+                        hasilPeriksa.pertama.trigger('focus');
                     });
                     return;
                 }
 
-                if (photoCount < MIN_FOTO) {
+                if (selectedFiles.length < MIN_FOTO) {
                     Swal.fire({
                         icon: 'warning',
                         title: 'Foto Belum Lengkap',
@@ -724,97 +1141,27 @@
                 }
 
                 // Disable submit button dan tampilkan loading
-                var $btnSubmit = $('#btnSubmit');
                 $btnSubmit.prop('disabled', true);
                 $btnSubmit.find('.btn-text').addClass('d-none');
                 $btnSubmit.find('.spinner-border').removeClass('d-none');
 
-                // Buat FormData
+                // Foto diambil dari daftar foto di halaman, bukan dari input file,
+                // supaya tetap terkirim di browser yang tidak bisa mengisi ulang
+                // input file.
                 var formData = new FormData(this);
-
-                function pulihkanTombol() {
-                    $btnSubmit.prop('disabled', false);
-                    $btnSubmit.find('.btn-text').removeClass('d-none');
-                    $btnSubmit.find('.spinner-border').addClass('d-none');
-                }
-
-                function kirimData(fd, bolehUlang) {
-                    // Pakai token terbaru yang ada di halaman saat ini.
-                    if (fd.set) { fd.set('_token', $('meta[name="csrf-token"]').attr('content')); }
-
-                    $.ajax({
-                    url: '{{ route("pengiriman.update", $shipment->id) }}',
-                    type: 'POST',
-                    data: fd,
-                    processData: false,
-                    contentType: false,
-                    success: function(response) {
-                        if (response.ok) {
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Pengiriman Dikonfirmasi!',
-                                text: response.message || 'Data pengiriman beserta ' + photoCount + ' foto telah berhasil disimpan.',
-                                confirmButtonText: 'OK'
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    window.location.href = response.redirect || '{{ route("pengiriman.show", $shipment->id) }}';
-                                }
-                            });
-                        }
-                    },
-                    error: function(xhr) {
-                        // Token CSRF basi padahal sesinya masih hidup: ambil
-                        // token baru lalu kirim ulang sekali. Kurir tidak perlu
-                        // tahu, dan isian beserta fotonya tidak hilang.
-                        if ((xhr.status === 409 || xhr.status === 419) && bolehUlang) {
-                            segarkanSesi().then(function() { kirimData(fd, false); });
-                            return;
-                        }
-
-                        // Total kiriman melebihi batas server (post_max_size).
-                        if (xhr.status === 413) {
-                            pulihkanTombol();
-                            Swal.fire({
-                                icon: 'warning',
-                                title: 'Foto Terlalu Besar',
-                                text: 'Ukuran foto melebihi batas unggah server. Hapus satu foto '
-                                    + 'lalu ambil ulang dengan resolusi lebih kecil, atau hubungi admin.'
-                            });
-                            return;
-                        }
-
-                        // Sesi PIN kurir habis di tengah pengisian: minta PIN lagi.
-                        if (xhr.status === 401 && xhr.responseJSON && xhr.responseJSON.redirect) {
-                            pulihkanTombol();
-                            keHalamanPin(xhr.responseJSON.message, xhr.responseJSON.redirect);
-                            return;
-                        }
-
-                        var errorMessage = 'Terjadi kesalahan saat menyimpan data';
-                        
-                        if (xhr.responseJSON) {
-                            if (xhr.responseJSON.message) {
-                                errorMessage = xhr.responseJSON.message;
-                            }
-                            
-                            if (xhr.responseJSON.errors) {
-                                var errors = xhr.responseJSON.errors;
-                                var errorList = Object.values(errors).flat().join('<br>');
-                                errorMessage += '<br><br>' + errorList;
-                            }
-                        }
-                        
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Gagal Menyimpan',
-                            html: errorMessage
-                        });
-                        
-                        // Re-enable submit button
-                        pulihkanTombol();
-                    }
+                if (formData.delete) {
+                    formData.delete('photos[]');
+                    selectedFiles.forEach(function(file) {
+                        formData.append('photos[]', file, file.name);
                     });
                 }
+
+                var ringkasan = {
+                    jumlahFoto: selectedFiles.length,
+                    ukuran: selectedFiles.reduce(function(jumlah, file) { return jumlah + (file.size || 0); }, 0)
+                };
+
+                tampilkanProgres('Memeriksa sesi…');
 
                 // Token dipastikan segar dulu, baru datanya dikirim.
                 segarkanSesi().then(function(data) {
@@ -824,7 +1171,7 @@
                         return;
                     }
 
-                    kirimData(formData, true);
+                    kirimData(formData, true, ringkasan);
                 });
             });
 

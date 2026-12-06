@@ -34,6 +34,7 @@
                     <p class="mb-3">
                         Silakan unduh template terlebih dahulu. Isi kolom Barcode, Nama Barang, Satuan, dan Deskripsi tanpa mengubah nama kolom, kemudian unggah kembali file tersebut.
                     </p>
+                    <p class="text-muted">Isi Satuan sesuai nama yang terdaftar di master Satuan Barang. Tambahkan satuan baru ke master sebelum mengimpor barang.</p>
 
                     @if(session('error'))
                         <div class="alert alert-danger" style="white-space: pre-line;">{{ session('error') }}</div>

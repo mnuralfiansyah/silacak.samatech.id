@@ -235,9 +235,31 @@ class MenuHelper
                             'permission' => 'view.purchase_orders',
                         ],
 
-                        
 
 
+
+                    ],
+                ],
+
+                [
+                    'title' => 'Laporan Sorting',
+                    'icon' => 'fas fa-boxes',
+                    // Menu terbuka saat membuka salah satu halamannya.
+                    'pola_url' => 'reports/sorting/*',
+                    'permission' => ['view.laporan_sorting_kategori', 'view.laporan_sorting_sekolah'],
+                    'submenu' => [
+                        [
+                            'title' => 'Kategori Barang',
+                            'icon' => 'fas fa-tags',
+                            'route' => 'laporan_sorting.kategori',
+                            'permission' => 'view.laporan_sorting_kategori',
+                        ],
+                        [
+                            'title' => 'Sekolah',
+                            'icon' => 'fas fa-school',
+                            'route' => 'laporan_sorting.sekolah',
+                            'permission' => 'view.laporan_sorting_sekolah',
+                        ],
                     ],
                 ],
         
@@ -263,13 +285,19 @@ class MenuHelper
                 [
                     'title' => 'Master Data',
                     'icon' => 'fas fa-database',
-                    'permission' => ['view.barangs', 'view.kurirs', 'view.vendors', 'view.ekspedisis', 'view.customers', 'view.siswas', 'view.gudangs', 'view.kotas', 'view.kecamatans'],
+                    'permission' => ['view.satuan_barangs', 'view.barangs', 'view.kurirs', 'view.vendors', 'view.ekspedisis', 'view.customers', 'view.siswas', 'view.gudangs', 'view.kotas', 'view.kecamatans'],
                     'submenu' => [
                         [
                             'title' => 'Kategori Barang',
                             'icon' => 'far fa-square',
                             'route' => 'kategori_barangs.index',
                             'permission' => 'view.kategori_barangs',
+                        ],
+                        [
+                            'title' => 'Satuan Barang',
+                            'icon' => 'fas fa-balance-scale',
+                            'route' => 'satuan_barangs.index',
+                            'permission' => 'view.satuan_barangs',
                         ],
 
 

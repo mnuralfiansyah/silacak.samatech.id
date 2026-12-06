@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\LaporanProgresService;
+use Database\Seeders\PisahkanKategoriBatikSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -131,6 +132,35 @@ class LaporanProgresTest extends TestCase
             ['seragam' => 2, 'aksesoris' => 0, 'tas' => 7, 'sepatu' => 0, 'total' => 9],
             array_map(fn (array $angka) => $angka['order'], $this->rekapSekolah('SMPN 1')['kelompok'])
         );
+    }
+
+    public function test_pemisahan_kategori_batik_mempertahankan_progres_transaksi_lama(): void
+    {
+        $this->kategoriIds['Batik'] = DB::table('kategori_barangs')->where('nama_kategori_barang', 'Batik')
+            ->whereNull('penyedia_id')->whereNull('deleted_at')->value('id') ?? $this->kategori('Batik');
+        $pria = 'PRIA - BAJU BATIK SMP - UK. M';
+        $wanita = 'WANITA - BAJU BATIK SMP - UK. M';
+        $umum = 'BAJU BATIK SMP - UK. M';
+        $order = $this->buatOrder('SMPN 1', [$pria => 10, $wanita => 8, $umum => 2]);
+        DB::table('barangs')->whereIn('id', [$this->barang($pria), $this->barang($wanita)])
+            ->update(['kategori_barang_id' => $this->kategori('Batik')]);
+        $this->suratJalan($order, [$this->sorting($order, [$pria => 4, $wanita => 3, $umum => 2])]);
+        $this->sorting($order, [$pria => 2, $wanita => 1]);
+        $sebelum = $this->rekapSekolah('SMPN 1')['kelompok'];
+        $tabelTransaksi = ['customer_orders', 'customer_order_barangs', 'pengeluarans', 'pengeluaran_barangs',
+            'surat_jalan_customers', 'surat_jalan_customer_pengeluaran'];
+        $snapshot = fn () => array_map(fn ($table) => DB::table($table)->orderBy('id')->get()->toJson(), $tabelTransaksi);
+        $transaksiSebelum = $snapshot();
+
+        $seeder = new PisahkanKategoriBatikSeeder;
+        $this->assertSame(2, $seeder->terapkan()['barang_diubah']);
+        $this->assertSame(0, $seeder->terapkan()['barang_diubah']);
+
+        $sesudah = $this->rekapSekolah('SMPN 1')['kelompok'];
+        $this->assertSame(['order' => 20, 'sorting' => 12, 'sj' => 9], $this->angka($sesudah['seragam']));
+        $this->assertSame(['order' => 0, 'sorting' => 0, 'sj' => 0], $this->angka($sesudah['aksesoris']));
+        $this->assertSame($sebelum, $sesudah);
+        $this->assertSame($transaksiSebelum, $snapshot());
     }
 
     public function test_sorting_dan_surat_jalan_dihitung_tanpa_melihat_verifikasi(): void
