@@ -64,6 +64,9 @@
               <a href="{{ route('customer_orders.export', request()->except(['page', 'per_page'])) }}" class="btn btn-success btn-sm mr-2">
                 <i class="fas fa-file-excel"></i> Export Excel
               </a>
+              <a href="{{ route('customer_orders.cocokkan') }}" class="btn btn-info btn-sm mr-2" title="Cek data sistem terhadap Excel manual">
+                <i class="fas fa-balance-scale"></i> Cocokkan Data
+              </a>
             @endcan
             @can('create.customer_orders')
               <a href="{{ route('customer_orders.import') }}" class="btn btn-warning btn-sm mr-2">

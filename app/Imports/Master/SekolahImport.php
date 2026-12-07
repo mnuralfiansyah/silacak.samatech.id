@@ -55,6 +55,11 @@ class SekolahImport extends ImportMaster
                 'aturan' => ['string', 'max:255'],
                 'keterangan' => 'Sekolah yang namanya sudah ada akan diperbarui.', 'contoh' => 'SD NEGERI BASIRIH 3',
             ],
+            'jenis_sekolah' => [
+                'judul' => 'Jenjang', 'alias' => ['Jenis Sekolah', 'Jenjang Sekolah'],
+                'aturan' => ['string', 'max:20'],
+                'keterangan' => 'Opsional. Jenjang sekolah, misalnya SD atau SMP (dipakai filter jenis sekolah).', 'contoh' => 'SD',
+            ],
             'npsn' => [
                 'judul' => 'NPSN',
                 'aturan' => ['string', 'max:20'], 'teks' => true,
@@ -91,7 +96,7 @@ class SekolahImport extends ImportMaster
                 'contoh' => 'Jl. Banyiur Dalam RT 16, Kel. Basirih',
             ],
             'jumlah_siswa' => [
-                'judul' => 'Jumlah Siswa', 'alias' => ['Siswa/Paket'],
+                'judul' => 'Jumlah Siswa', 'alias' => ['Siswa/Paket', 'Jumlah Peserta', 'Peserta'],
                 'aturan' => ['integer', 'min:0'],
                 'keterangan' => 'Angka.', 'contoh' => '43',
             ],

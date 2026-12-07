@@ -64,6 +64,22 @@ class ImportOrderSekolah
         'abaikan' => ['Status', 'Cek', 'Cek Manual', 'Keterangan', 'Catatan'],
     ];
 
+    public const SHEET_ORDER = 'Order Sekolah';
+
+    /** Format per sekolah (tanpa data siswa): kolom tetap yang dikenali. */
+    public const KOLOM_SEKOLAH = [
+        'no' => ['No', 'No.', 'Nomor'],
+        'nama_sekolah' => ['Nama Sekolah', 'Sekolah'],
+        'kode_sekolah' => ['Kode Sekolah', 'NPSN'],
+        'l' => ['Siswa L', 'L', 'Jumlah L', 'Laki-laki', 'Pria', 'Siswa Laki-laki'],
+        'p' => ['Siswa P', 'P', 'Jumlah P', 'Perempuan', 'Wanita', 'Siswa Perempuan'],
+        // Total siswa, untuk sekolah yang tidak punya rincian L/P (misalnya order meja kursi).
+        'jumlah_siswa' => ['Jumlah Siswa', 'Jumlah Peserta', 'Total Siswa', 'Peserta'],
+        // Kolom Rekap Barang / Ringkasan / CPCL yang tidak dipakai saat import.
+        'abaikan' => ['Nomor Order', 'Data Siswa', 'Total', 'Status', 'Cek', 'Cek Manual', 'Keterangan', 'Catatan',
+            'Kecamatan', 'Zona', 'Area', 'Jenjang', 'Alamat', 'Desa/Kelurahan'],
+    ];
+
     /** Jenis ukuran => kolom ukuran di customer_order_siswas (Data Siswa di order dan surat jalan). */
     private const KOLOM_PIVOT_UKURAN = ['baju' => 'ukuran_baju', 'celana' => 'ukuran_celana', 'rok' => 'ukuran_rok', 'sepatu' => 'ukuran_sepatu'];
 
@@ -80,6 +96,9 @@ class ImportOrderSekolah
 
     private ?array $kolom = null;
 
+    /** Mode cocokkan (CocokkanOrderSekolah): sekolah yang sudah punya order dan ukuran di luar master tidak ditolak. */
+    private bool $cocokkan = false;
+
     private array $hasil = [];
 
     /** customer id => jumlah baris siswa di file, termasuk baris yang salah. */
@@ -89,6 +108,14 @@ class ImportOrderSekolah
         private ?User $user = null,
         private ?Closure $saringPenyedia = null,
     ) {
+    }
+
+    /** Baca file untuk dibandingkan dengan order yang sudah tersimpan, bukan untuk diimport. */
+    public function untukPencocokan(): static
+    {
+        $this->cocokkan = true;
+
+        return $this;
     }
 
     // ------------------------------------------------------------------ master data
@@ -179,6 +206,36 @@ class ImportOrderSekolah
         return $this->kolom = ['ukuran' => $ukuran, 'qty' => $qty];
     }
 
+    /**
+     * Kolom barang format per sekolah, urutan template: satu kolom per ukuran ("Baju 7", sama
+     * dengan Rekap Barang dan sheet Ringkasan), lalu barang lain.
+     *
+     * @return list<array{judul: string, id: ?int, alias: list<string>, jenis: ?string}> id null = ukuran ganda di master
+     */
+    public function kolomBarangPerSekolah(): array
+    {
+        $kolom = $this->kolomBarang();
+        $barang = $this->barang()->keyBy('id');
+        $hasil = [];
+        foreach ($kolom['ukuran'] as $jenis => $u) {
+            foreach ($u['ukuran'] as $ukuran => $id) {
+                $alias = [$jenis . ' uk ' . $ukuran, $jenis . ' ukuran ' . $ukuran, $jenis . ' size ' . $ukuran];
+                if ($id) {
+                    $alias[] = $barang[$id]->nama_barang;
+                    if (filled($barang[$id]->kode_barang)) {
+                        $alias[] = $barang[$id]->kode_barang;
+                    }
+                }
+                $hasil[] = ['judul' => ucfirst($jenis) . ' ' . $ukuran, 'id' => $id, 'alias' => $alias, 'jenis' => $jenis];
+            }
+        }
+        foreach ($kolom['qty'] as $id => $q) {
+            $hasil[] = ['judul' => $q['judul'], 'id' => $id, 'alias' => $q['alias'], 'jenis' => null];
+        }
+
+        return $hasil;
+    }
+
     /** Judul kolom template sheet Data Siswa: [judul, jenis (wajib|opsional|ukuran|qty), keterangan]. */
     public function judulTemplate(): array
     {
@@ -212,7 +269,7 @@ class ImportOrderSekolah
     public function periksa(string $path): array
     {
         $this->barisPerSekolah = [];
-        $this->hasil = ['kesalahan' => [], 'peringatan' => [], 'dilewati' => [], 'order' => [], 'barang' => [],
+        $this->hasil = ['format' => 'siswa', 'kesalahan' => [], 'peringatan' => [], 'dilewati' => [], 'order' => [], 'barang' => [],
             'jenis_ukuran' => array_map(fn ($u) => $u['judul'], $this->kolomBarang()['ukuran']), 'jumlah' => [], 'sidik' => ''];
 
         if (! ProyekAktif::idUntukDataBaru()) {
@@ -252,7 +309,7 @@ class ImportOrderSekolah
             if (ImportMaster::kunci($judul) === ImportMaster::kunci(self::SHEET_PETUNJUK) || str_starts_with($judul, self::AWALAN_REFERENSI)) {
                 continue;
             }
-            if (in_array(ImportMaster::kunci($judul), ['data siswa', 'siswa', 'order', 'data order'], true)) {
+            if (in_array(ImportMaster::kunci($judul), ['data siswa', 'siswa', 'order sekolah', 'order', 'data order'], true)) {
                 $dipilih = $ws;
                 break;
             }
@@ -348,7 +405,11 @@ class ImportOrderSekolah
             }
         }
         if ($barisJudul === null) {
-            $this->salah(null, '-', 'Baris judul tidak ditemukan: kolom "Nama Sekolah" dan "Nama Siswa" harus ada di 10 baris teratas.');
+            // Tanpa kolom Nama Siswa: mungkin format per sekolah (satu baris per sekolah, qty per barang).
+            if (! $this->bacaPerSekolah($baris)) {
+                $this->salah(null, '-', 'Baris judul tidak ditemukan. Di 10 baris teratas harus ada kolom "Nama Sekolah" dan "Nama Siswa" '
+                    . '(format per siswa), atau "Nama Sekolah" dan kolom barang seperti "Baju 7" (format per sekolah).');
+            }
 
             return [];
         }
@@ -474,12 +535,17 @@ class ImportOrderSekolah
             }
 
             $ukuran = [];
+            $ukuranLain = [];
             foreach ($ukuranMentah as $jenis => $u) {
                 if ($u === null) {
                     continue;
                 }
                 $barangId = $kolom['ukuran'][$jenis]['ukuran'][$u] ?? false;
-                if ($barangId === false) {
+                if ($this->cocokkan && ! $barangId) {
+                    // Mode cocokkan: ukuran di luar master tetap dibaca supaya bisa dibandingkan
+                    // dengan ukuran yang tersimpan di sistem.
+                    $ukuranLain[$jenis] = $u;
+                } elseif ($barangId === false) {
                     // Dikumpulkan per sekolah supaya satu ukuran salah tidak jadi puluhan baris pesan.
                     $ukuranAsing[($customer?->nama_customer ?? $label) . '|' . $jenis . '|' . $u][] = $nomor;
                     $sah = false;
@@ -514,7 +580,7 @@ class ImportOrderSekolah
                     $this->catat('peringatan', $nomor, $label, 'Siswa ' . ($jk === 'L' ? 'laki-laki' : 'perempuan') . ' punya ' . mb_strtolower($kolom['ukuran'][$jenis]['judul']) . ' ' . $u . '.');
                 }
             }
-            if (! $ukuran && ! $qty) {
+            if (! $ukuran && ! $ukuranLain && ! $qty) {
                 $this->catat('peringatan', $nomor, $label, 'Siswa ini tidak memesan barang apa pun (semua kolom barang kosong).');
             }
 
@@ -525,6 +591,8 @@ class ImportOrderSekolah
                 'kelas' => $d['kelas'] ?? null,
                 'nisn' => $d['nisn'] ?? null,
                 'ukuran' => $ukuran,
+                // Hanya terisi di mode cocokkan: ukuran yang tidak ada di master barang.
+                'ukuran_lain' => $ukuranLain,
                 'qty' => $qty,
             ];
         }
@@ -539,6 +607,223 @@ class ImportOrderSekolah
         return $siswa;
     }
 
+    /**
+     * Format per sekolah (tanpa data siswa): satu baris per sekolah berisi Siswa L, Siswa P, lalu
+     * qty tiap barang ("Baju 7", "TAS SEKOLAH", ...). Kolomnya sama dengan Rekap Barang dan sheet
+     * Ringkasan. Mengembalikan false bila judulnya bukan format ini.
+     */
+    private function bacaPerSekolah(array $baris): bool
+    {
+        $peta = [];
+        $tambah = function (string $judul, string $target) use (&$peta) {
+            $k = ImportMaster::kunci($judul);
+            if ($k !== '') {
+                $peta[$k] = array_key_exists($k, $peta) && $peta[$k] !== $target ? null : $target;
+            }
+        };
+        foreach (self::KOLOM_SEKOLAH as $kunci => $judul) {
+            foreach ($judul as $j) {
+                $tambah($j, $kunci);
+            }
+        }
+        $jenisBarang = [];
+        foreach ($this->kolomBarangPerSekolah() as $k) {
+            $target = $k['id'] ? 'qty:' . $k['id'] : 'ganda:' . $k['judul'];
+            foreach ([$k['judul'], ...$k['alias']] as $j) {
+                $tambah($j, $target);
+            }
+            if ($k['id'] && $k['jenis']) {
+                $jenisBarang[$k['id']] = $k['jenis'];
+            }
+        }
+
+        $barisJudul = null;
+        $target = [];
+        foreach (array_slice($baris, 0, 10, true) as $nomor => $sel) {
+            $calon = [];
+            foreach ($sel as $i => $teks) {
+                $teks = ImportMaster::teks($teks);
+                if ($teks !== null) {
+                    $calon[$i] = [$teks, $peta[ImportMaster::kunci($teks)] ?? null];
+                }
+            }
+            $dikenal = array_column($calon, 1);
+            $adaBarang = (bool) array_filter($dikenal, fn ($t) => is_string($t) && (str_starts_with($t, 'qty:') || str_starts_with($t, 'ganda:')));
+            if ($adaBarang && (in_array('nama_sekolah', $dikenal, true) || in_array('kode_sekolah', $dikenal, true))) {
+                $barisJudul = $nomor;
+                $target = $calon;
+                break;
+            }
+        }
+        if ($barisJudul === null) {
+            return false;
+        }
+        $this->hasil['format'] = 'sekolah';
+
+        $kolomTetap = [];
+        $kolomQty = [];
+        $tidakDikenal = [];
+        $diabaikan = [];
+        $dipakai = [];
+        foreach ($target as $i => [$teks, $t]) {
+            if ($t === null) {
+                $tidakDikenal[] = '"' . $teks . '"';
+            } elseif ($t === 'abaikan') {
+                $diabaikan[] = $teks;
+            } elseif (str_starts_with($t, 'ganda:')) {
+                $this->salah($barisJudul, $teks, 'Kolom ' . $teks . ' cocok ke lebih dari satu barang di master. Rapikan master barangnya.');
+            } elseif (isset($dipakai[$t])) {
+                $this->salah($barisJudul, $teks, 'Kolom ini sama dengan kolom "' . $dipakai[$t] . '". Hapus salah satunya.');
+            } else {
+                $dipakai[$t] = $teks;
+                if (str_starts_with($t, 'qty:')) {
+                    $kolomQty[$i] = (int) substr($t, 4);
+                } else {
+                    $kolomTetap[$i] = $t;
+                }
+            }
+        }
+        if ($tidakDikenal) {
+            $this->salah($barisJudul, '-', 'Kolom tidak dikenali: ' . implode(', ', $tidakDikenal) . '. Judul kolom harus sama dengan template per sekolah terbaru '
+                . '(download ulang template bila master barang berubah).');
+        }
+        if ($diabaikan) {
+            $this->catat('peringatan', $barisJudul, '-', 'Kolom diabaikan: ' . implode(', ', $diabaikan) . '.');
+        }
+        if ($this->hasil['kesalahan']) {
+            return true;
+        }
+
+        $kolom = $this->kolomBarang();
+        $sah = [];
+        $barisSekolah = [];
+        $jumlahBaris = 0;
+        foreach ($baris as $nomor => $sel) {
+            if ($nomor <= $barisJudul) {
+                continue;
+            }
+            $d = [];
+            foreach ($kolomTetap as $i => $kunci) {
+                $d[$kunci] = ImportMaster::teks($sel[$i] ?? null);
+            }
+            $qtyMentah = [];
+            foreach ($kolomQty as $i => $id) {
+                $qtyMentah[$id] = $sel[$i] ?? null;
+            }
+            $terisi = array_filter(array_diff_key($d, ['no' => 1]), fn ($v) => $v !== null)
+                || array_filter($qtyMentah, fn ($v) => ImportMaster::teks($v) !== null);
+            if (! $terisi) {
+                continue;
+            }
+
+            $label = $d['nama_sekolah'] ?? $d['kode_sekolah'] ?? '-';
+            if (in_array(ImportMaster::kunci((string) ($d['nama_sekolah'] ?? '')), ['total', 'jumlah', 'grand total'], true)) {
+                $this->catat('dilewati', $nomor, $label, 'Baris total dilewati.');
+
+                continue;
+            }
+            if (++$jumlahBaris > self::MAKS_BARIS) {
+                $this->salah($nomor, $label, 'Maksimal ' . self::MAKS_BARIS . ' baris per file.');
+
+                break;
+            }
+
+            $benar = true;
+            [$customer, $pesan] = $this->cariSekolah($d['nama_sekolah'] ?? null, $d['kode_sekolah'] ?? null);
+            if ($customer === null) {
+                $this->salah($nomor, $label, $pesan);
+                $benar = false;
+            } else {
+                $label = $customer->nama_customer;
+                if (isset($barisSekolah[$customer->id])) {
+                    $this->salah($nomor, $label, 'Sekolah ini sudah ada di baris ' . $barisSekolah[$customer->id] . '. Satu sekolah satu baris.');
+                    $benar = false;
+                }
+                $barisSekolah[$customer->id] ??= $nomor;
+            }
+
+            $lp = [];
+            foreach (['l' => 'Siswa L', 'p' => 'Siswa P', 'jumlah_siswa' => 'Jumlah Siswa'] as $k => $judul) {
+                [$n, $pesan] = self::bilangan($d[$k] ?? null);
+                if ($pesan !== null) {
+                    $this->salah($nomor, $label, $judul . ' ' . $pesan);
+                    $benar = false;
+                }
+                $lp[$k] = $n;
+            }
+
+            $qty = [];
+            foreach ($qtyMentah as $id => $mentah) {
+                [$n, $pesan] = self::bilangan($mentah);
+                if ($pesan !== null) {
+                    $this->salah($nomor, $label, 'Qty ' . $dipakai['qty:' . $id] . ' ' . $pesan);
+                    $benar = false;
+                } elseif ($n > 0) {
+                    $qty[$id] = $n;
+                }
+            }
+            if ($benar && ! $qty && ! $this->cocokkan) {
+                $this->salah($nomor, $label, 'Tidak ada barang yang dipesan untuk sekolah ini.');
+                $benar = false;
+            }
+
+            if ($benar) {
+                $sah[] = [$nomor, $customer, $lp['l'], $lp['p'], $lp['jumlah_siswa'], $qty];
+            }
+        }
+
+        $sudahAda = $this->orderSudahAda(array_map(fn ($r) => $r[1]->id, $sah));
+        foreach ($sah as [$nomor, $customer, $pria, $wanita, $total, $qty]) {
+            $label = $customer->nama_customer;
+            if (! $this->cocokkan && $sudahAda->has($customer->id)) {
+                $this->salah($nomor, $label, 'Sekolah ini sudah punya order (' . $sudahAda[$customer->id]->pluck('nomor')->implode(', ')
+                    . '). Hapus barisnya dari file, atau hapus order lamanya dulu bila memang ingin diganti.');
+
+                continue;
+            }
+
+            // Jumlah siswa: dari Siswa L + P bila diisi, selain itu dari kolom Jumlah Siswa (total).
+            $adaLp = $pria + $wanita > 0;
+            $siswa = $adaLp ? $pria + $wanita : $total;
+            if ($adaLp && $total > 0 && $total !== $pria + $wanita) {
+                $this->catat('peringatan', $nomor, $label, 'Jumlah Siswa (' . $total . ') berbeda dengan Siswa L + Siswa P (' . ($pria + $wanita)
+                    . '); yang dipakai L + P.');
+            }
+            if ($siswa === 0) {
+                $this->catat('peringatan', $nomor, $label, 'Jumlah siswa belum diisi (Siswa L/P atau Jumlah Siswa), jadi jumlah siswa order 0.');
+            } elseif ((int) $customer->jumlah_siswa > 0 && (int) $customer->jumlah_siswa !== $siswa) {
+                $this->catat('peringatan', $nomor, $label, 'Jumlah siswa di file (' . $siswa . ') berbeda dengan jumlah siswa di master sekolah ('
+                    . $customer->jumlah_siswa . ').');
+            }
+
+            // Barang berukuran biasanya satu per siswa: lebih banyak dari jumlah siswanya patut dicek.
+            // Celana/rok hanya bisa dicek bila rincian L/P ada.
+            if ($siswa > 0) {
+                $perJenis = [];
+                foreach ($qty as $id => $n) {
+                    if (isset($jenisBarang[$id])) {
+                        $perJenis[$jenisBarang[$id]] = ($perJenis[$jenisBarang[$id]] ?? 0) + $n;
+                    }
+                }
+                foreach ($perJenis as $jenis => $n) {
+                    $gender = $kolom['ukuran'][$jenis]['gender'];
+                    if ($gender && ! $adaLp) {
+                        continue;
+                    }
+                    $batas = $gender === 'L' ? $pria : ($gender === 'P' ? $wanita : $siswa);
+                    if ($n > $batas) {
+                        $this->catat('peringatan', $nomor, $label, 'Qty ' . mb_strtolower($kolom['ukuran'][$jenis]['judul']) . ' (' . $n . ') lebih banyak dari jumlah siswa'
+                            . ($gender ? ' ' . $gender : '') . ' (' . $batas . ').');
+                    }
+                }
+            }
+
+            $this->tambahOrder($nomor, $customer, $pria, $wanita, $qty, [], $siswa);
+        }
+
+        return true;
+    }
+
     /** Gabungkan siswa per sekolah menjadi order dan periksa kewajarannya. */
     private function susunOrder(array $siswa): void
     {
@@ -547,11 +832,8 @@ class ImportOrderSekolah
         }
 
         $kolom = $this->kolomBarang();
-        $barang = $this->barang()->keyBy('id');
         $sekolah = $this->sekolah()->keyBy('id');
-
-        $sudahAda = CustomerOrder::query()->withoutGlobalScope('penyedia_scope')
-            ->whereIn('customer_id', array_keys($siswa))->orderBy('id')->get(['customer_id', 'nomor'])->groupBy('customer_id');
+        $sudahAda = $this->orderSudahAda(array_keys($siswa));
 
         uasort($siswa, fn ($a, $b) => $a[0]['baris'] <=> $b[0]['baris']);
         foreach ($siswa as $customerId => $daftar) {
@@ -560,7 +842,8 @@ class ImportOrderSekolah
             $barisAwal = $daftar[0]['baris'];
             $sah = true;
 
-            if ($sudahAda->has($customerId)) {
+            // Mode cocokkan justru membandingkan dengan order yang sudah ada.
+            if (! $this->cocokkan && $sudahAda->has($customerId)) {
                 $this->salah($barisAwal, $label, 'Sekolah ini sudah punya order (' . $sudahAda[$customerId]->pluck('nomor')->implode(', ')
                     . '). Hapus siswanya dari file, atau hapus order lamanya dulu bila memang ingin diganti.');
                 $sah = false;
@@ -576,7 +859,7 @@ class ImportOrderSekolah
                     $qty[$id] = ($qty[$id] ?? 0) + $n;
                 }
             }
-            if (! $qty) {
+            if (! $qty && ! $this->cocokkan) {
                 $this->salah($barisAwal, $label, 'Tidak ada barang yang dipesan untuk sekolah ini.');
                 $sah = false;
             }
@@ -596,24 +879,40 @@ class ImportOrderSekolah
                 continue;
             }
 
-            ksort($qty);
-            $this->hasil['order'][] = [
-                'baris' => $barisAwal,
-                'customer_id' => (int) $customerId,
-                'nama_sekolah' => $s->nama_customer,
-                'jumlah_pria' => $pria,
-                'jumlah_wanita' => $wanita,
-                'barang' => $qty,
-                'siswa' => $daftar,
-                'total_qty' => array_sum($qty),
-            ];
+            $this->tambahOrder($barisAwal, $s, $pria, $wanita, $qty, $daftar);
+        }
+    }
 
-            foreach ($qty as $id => $n) {
-                $b = $barang[$id];
-                $this->hasil['barang'][$id] ??= ['kode' => $b->kode_barang, 'nama' => $b->nama_barang, 'satuan' => $b->satuan,
-                    'kategori' => $b->kategori, 'total' => 0];
-                $this->hasil['barang'][$id]['total'] += $n;
-            }
+    /** Order yang sudah ada per sekolah (semua penyedia di proyek ini): customer id => order. */
+    private function orderSudahAda(array $customerIds)
+    {
+        return CustomerOrder::query()->withoutGlobalScope('penyedia_scope')
+            ->whereIn('customer_id', $customerIds ?: [0])->orderBy('id')->get(['customer_id', 'nomor'])->groupBy('customer_id');
+    }
+
+    /** Catat satu order hasil pemeriksaan beserta total per barangnya. */
+    private function tambahOrder(int $baris, object $sekolah, int $pria, int $wanita, array $qty, array $siswa, ?int $jumlahSiswa = null): void
+    {
+        $barang = $this->barang()->keyBy('id');
+        ksort($qty);
+        $this->hasil['order'][] = [
+            'baris' => $baris,
+            'customer_id' => (int) $sekolah->id,
+            'nama_sekolah' => $sekolah->nama_customer,
+            'jumlah_pria' => $pria,
+            'jumlah_wanita' => $wanita,
+            // Total siswa: L + P, atau kolom Jumlah Siswa bila rincian L/P tidak ada (format per sekolah).
+            'jumlah_siswa' => $jumlahSiswa ?? $pria + $wanita,
+            'barang' => $qty,
+            'siswa' => $siswa,
+            'total_qty' => array_sum($qty),
+        ];
+
+        foreach ($qty as $id => $n) {
+            $b = $barang[$id];
+            $this->hasil['barang'][$id] ??= ['kode' => $b->kode_barang, 'nama' => $b->nama_barang, 'satuan' => $b->satuan,
+                'kategori' => $b->kategori, 'total' => 0];
+            $this->hasil['barang'][$id]['total'] += $n;
         }
     }
 
@@ -621,10 +920,10 @@ class ImportOrderSekolah
     private function periksaUkuranKosong(array $daftar, string $sekolah): void
     {
         // Siswa yang sama sekali tidak memesan sudah diperingatkan sendiri.
-        $daftar = array_filter($daftar, fn ($s) => $s['ukuran'] || $s['qty']);
+        $daftar = array_filter($daftar, fn ($s) => $s['ukuran'] || $s['ukuran_lain'] || $s['qty']);
         foreach ($this->kolomBarang()['ukuran'] as $jenis => $u) {
             $wajar = array_filter($daftar, fn ($s) => $u['gender'] === null || $u['gender'] === $s['jenis_kelamin']);
-            $tanpa = array_filter($wajar, fn ($s) => ! isset($s['ukuran'][$jenis]));
+            $tanpa = array_filter($wajar, fn ($s) => ! isset($s['ukuran'][$jenis]) && ! isset($s['ukuran_lain'][$jenis]));
             // Sekolah yang sama sekali tidak memesan jenis ini dianggap memang tidak memesan.
             if (! $tanpa || count($tanpa) === count($wajar)) {
                 continue;
@@ -718,7 +1017,7 @@ class ImportOrderSekolah
                     'nama_customer' => $o['nama_sekolah'],
                     'jumlah_pria' => $o['jumlah_pria'],
                     'jumlah_wanita' => $o['jumlah_wanita'],
-                    'jumlah_siswa' => $o['jumlah_pria'] + $o['jumlah_wanita'],
+                    'jumlah_siswa' => $o['jumlah_siswa'] ?? $o['jumlah_pria'] + $o['jumlah_wanita'],
                 ]);
 
                 foreach ($o['barang'] as $barangId => $qty) {

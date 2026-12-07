@@ -48,16 +48,31 @@
                             <span class="badge badge-info ml-2">Proyek: {{ $proyek->kode }}</span>
                         @endif
                     </h3>
-                    <a href="{{ route('customer_orders.import.template') }}" class="btn btn-success btn-sm ml-auto">
-                        <i class="fas fa-file-download"></i> Download Template
-                    </a>
+                    <div class="btn-group ml-auto">
+                        <button type="button" class="btn btn-success btn-sm dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-file-download"></i> Download Template
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a class="dropdown-item" href="{{ route('customer_orders.import.template') }}">
+                                <i class="fas fa-user-graduate text-info"></i> Per siswa (dengan data siswa &amp; ukuran)
+                            </a>
+                            <a class="dropdown-item" href="{{ route('customer_orders.import.template', ['format' => 'sekolah']) }}">
+                                <i class="fas fa-school text-success"></i> Per sekolah (tanpa data siswa)
+                            </a>
+                        </div>
+                    </div>
                 </div>
                 <div class="card-body">
                     @unless ($sesi)
                         <ol class="pl-3 mb-3">
-                            <li><strong>Download template</strong>. Kolomnya dibuat dari barang dan sekolah proyek ini, jadi download ulang bila master barang atau sekolah berubah.</li>
-                            <li>Isi sheet <em>Data Siswa</em>: <strong>satu baris per siswa</strong> (Nama Sekolah, Nama Siswa, L/P, ukuran baju/celana/rok/sepatu, jumlah tas &amp; alat tulis).
-                                Order tiap sekolah dihitung otomatis dari siswanya. Contoh pengisian ada di sheet <em>Petunjuk</em>.</li>
+                            <li><strong>Download template</strong>, pilih salah satu format. Kolomnya dibuat dari barang dan sekolah proyek ini, jadi download ulang bila master barang atau sekolah berubah.
+                                <ul class="mb-1">
+                                    <li><strong>Per siswa</strong> (sheet <em>Data Siswa</em>): satu baris per siswa (Nama Sekolah, Nama Siswa, L/P, ukuran baju/celana/rok/sepatu, jumlah tas &amp; alat tulis).
+                                        Order tiap sekolah dihitung dari siswanya, dan daftar siswa ikut tersimpan.</li>
+                                    <li><strong>Per sekolah</strong> (sheet <em>Order Sekolah</em>): satu baris per sekolah (Nama Sekolah, Siswa L, Siswa P, lalu qty Baju 7, Celana 4, ..., Tas, ATK).
+                                        Untuk order tanpa daftar siswa.</li>
+                                </ul>
+                                Formatnya dikenali otomatis saat diunggah. Contoh dan aturan lengkap ada di sheet <em>Petunjuk</em>.</li>
                             <li>Unggah file di bawah ini. Sistem menampilkan <strong>pratinjau</strong> dulu; belum ada data yang tersimpan.</li>
                             <li>Bila pratinjau bebas kesalahan, tekan <strong>Simpan</strong>. Semua order disimpan sekaligus; bila ada yang gagal, <strong>semuanya dibatalkan</strong>.</li>
                         </ol>
@@ -78,19 +93,25 @@
 
             {{-- ============================================================ Pratinjau --}}
             @if ($sesi && $hasil)
-                @php $j = $hasil['jumlah']; @endphp
+                @php
+                    $j = $hasil['jumlah'];
+                    $perSekolah = ($hasil['format'] ?? 'siswa') === 'sekolah';
+                @endphp
                 <div class="card {{ $bisaSimpan ? 'card-success' : 'card-danger' }} card-outline">
                     <div class="card-header">
                         <h3 class="card-title">
                             <i class="fas fa-eye"></i> Pratinjau: <strong>{{ $sesi['nama_file'] }}</strong>
                             <small class="text-muted ml-2">diunggah {{ $sesi['diunggah'] }}</small>
+                            <span class="badge {{ $perSekolah ? 'badge-success' : 'badge-info' }} ml-2">Format {{ $perSekolah ? 'per sekolah (tanpa data siswa)' : 'per siswa' }}</span>
                         </h3>
                     </div>
                     <div class="card-body">
                         @php
                             $kotak = [
                                 ['Order akan dibuat', $j['order'], 'bg-success', 'fa-file-invoice'],
-                                ['Data siswa', $j['siswa'], 'bg-info', 'fa-user-graduate'],
+                                $perSekolah
+                                    ? ['Jumlah siswa', collect($hasil['order'])->sum(fn ($o) => $o['jumlah_siswa'] ?? $o['jumlah_pria'] + $o['jumlah_wanita']), 'bg-info', 'fa-user-graduate']
+                                    : ['Data siswa', $j['siswa'], 'bg-info', 'fa-user-graduate'],
                                 ['Total qty', number_format($j['qty'], 0, ',', '.'), 'bg-primary', 'fa-boxes'],
                                 ['Kesalahan', $j['kesalahan'], $j['kesalahan'] ? 'bg-danger' : 'bg-secondary', 'fa-times'],
                                 ['Peringatan', $j['peringatan'], $j['peringatan'] ? 'bg-warning' : 'bg-secondary', 'fa-exclamation-triangle'],
@@ -184,7 +205,7 @@
                                                 <td><i class="fas fa-caret-right text-muted mr-1"></i>{{ $o['nama_sekolah'] }}</td>
                                                 <td class="text-right">{{ $o['jumlah_pria'] }}</td>
                                                 <td class="text-right">{{ $o['jumlah_wanita'] }}</td>
-                                                <td class="text-right">{{ count($o['siswa']) }}</td>
+                                                <td class="text-right">{{ $perSekolah ? '-' : count($o['siswa']) }}</td>
                                                 <td class="text-right">{{ count($o['barang']) }}</td>
                                                 <td class="text-right">{{ number_format($o['total_qty'], 0, ',', '.') }}</td>
                                             </tr>
@@ -203,6 +224,10 @@
                                                             </table>
                                                         </div>
                                                         <div class="col-md-8">
+                                                            @if ($perSekolah)
+                                                                <p class="text-muted mb-0"><i class="fas fa-info-circle"></i> Format per sekolah: order ini tanpa Data Siswa
+                                                                    (L {{ $o['jumlah_pria'] }}, P {{ $o['jumlah_wanita'] }}, jumlah siswa {{ $o['jumlah_siswa'] ?? $o['jumlah_pria'] + $o['jumlah_wanita'] }}).</p>
+                                                            @else
                                                             <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
                                                                 <table class="table table-sm table-bordered bg-white mb-2">
                                                                     <thead><tr><th>Baris</th><th>Nama</th><th>L/P</th>
@@ -217,6 +242,7 @@
                                                                     </tbody>
                                                                 </table>
                                                             </div>
+                                                            @endif
                                                         </div>
                                                     </div>
                                                 </td>

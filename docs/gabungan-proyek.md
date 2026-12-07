@@ -66,10 +66,29 @@ memakai satu kode, satu database, dan satu domain. Basis kode diambil dari `inte
 
 ## Pembaruan server
 
+Urutannya (server dengan lebih dari satu proyek):
+
 ```sh
+# 1. Backup database dulu (contoh MySQL)
+mysqldump -u USER -p NAMA_DATABASE > backup_sebelum_update_$(date +%Y%m%d_%H%M).sql
+
+# 2. Ambil kode baru, lalu cek kondisi data (HANYA MEMBACA, tidak mengubah apa pun)
+php artisan proyek:cek-update
+
+# 3. Bila ada data tanpa proyek: lihat rincian yang akan dipindah ke srg (juga tidak mengubah apa pun)
+SEEDER_DRY_RUN=true SEEDER_PROYEK=srg php artisan db:seed --class=PindahkanDataTanpaProyekSeeder
+
+# 4. Jalankan migrasi dan bersihkan cache
 php artisan migrate --force
 php artisan optimize:clear
+php artisan permission:cache-reset
+php artisan queue:restart   # bila memakai queue worker
 ```
+
+`proyek:cek-update` menandai dengan `[!]` hal yang perlu ditangani sebelum migrasi: akun
+non-superadmin tanpa proyek (tidak bisa login), data tanpa proyek (dipindah ke srg oleh migrasi
+`2026_12_07_000001`), role buatan tanpa proyek (ditautkan ke proyek pemakainya oleh migrasi
+`2026_12_07_000002`), dan surat jalan yang proyeknya beda dengan ordernya.
 
 Migrasi `2026_11_17_000001_create_proyeks_table` menjadikan database yang sedang berjalan
 sebagai proyek pertama. Kode proyek diambil dari `PROYEK_KODE` di `.env`, atau dari nama

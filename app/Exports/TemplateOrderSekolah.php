@@ -45,7 +45,11 @@ class TemplateOrderSekolah
 
     private const ABU = 'D9D9D9';
 
-    public function __construct(private ImportOrderSekolah $import)
+    /**
+     * @param  bool  $perSekolah  format per sekolah (tanpa data siswa): satu baris per sekolah,
+     *                            kolom Siswa L/P lalu qty tiap barang ("Baju 7", "TAS SEKOLAH", ...)
+     */
+    public function __construct(private ImportOrderSekolah $import, private bool $perSekolah = false)
     {
     }
 
@@ -53,7 +57,8 @@ class TemplateOrderSekolah
     {
         $kode = Str::slug((string) (ProyekAktif::proyek()?->kode ?? ''), '_');
 
-        return 'template_import_order_sekolah' . ($kode !== '' ? '_' . $kode : '') . '.xlsx';
+        return 'template_import_order_sekolah' . ($this->perSekolah ? '_per_sekolah' : '_per_siswa')
+            . ($kode !== '' ? '_' . $kode : '') . '.xlsx';
     }
 
     /** Tulis template ke file sementara dan kembalikan path-nya. */
@@ -74,10 +79,17 @@ class TemplateOrderSekolah
         $book = new Spreadsheet();
         $book->getProperties()->setTitle('Template Import Order Sekolah')->setCreator((string) config('app.name', 'Silacak'));
 
-        $this->sheetData($book->getActiveSheet()->setTitle(ImportOrderSekolah::SHEET_DATA), $sekolah->count());
-        $this->sheetPetunjuk($book->createSheet()->setTitle(ImportOrderSekolah::SHEET_PETUNJUK), $sekolah);
-        $this->sheetReferensiSekolah($book->createSheet()->setTitle(self::SHEET_REF_SEKOLAH), $sekolah);
-        $this->sheetReferensiBarang($book->createSheet()->setTitle(self::SHEET_REF_BARANG));
+        if ($this->perSekolah) {
+            $this->sheetOrderSekolah($book->getActiveSheet()->setTitle(ImportOrderSekolah::SHEET_ORDER), $sekolah->count());
+            $this->sheetPetunjukPerSekolah($book->createSheet()->setTitle(ImportOrderSekolah::SHEET_PETUNJUK), $sekolah);
+            $this->sheetReferensiSekolah($book->createSheet()->setTitle(self::SHEET_REF_SEKOLAH), $sekolah);
+            $this->sheetReferensiBarangPerSekolah($book->createSheet()->setTitle(self::SHEET_REF_BARANG));
+        } else {
+            $this->sheetData($book->getActiveSheet()->setTitle(ImportOrderSekolah::SHEET_DATA), $sekolah->count());
+            $this->sheetPetunjuk($book->createSheet()->setTitle(ImportOrderSekolah::SHEET_PETUNJUK), $sekolah);
+            $this->sheetReferensiSekolah($book->createSheet()->setTitle(self::SHEET_REF_SEKOLAH), $sekolah);
+            $this->sheetReferensiBarang($book->createSheet()->setTitle(self::SHEET_REF_BARANG));
+        }
 
         $book->setActiveSheetIndex(0);
 
@@ -241,6 +253,102 @@ class TemplateOrderSekolah
         $daftar = array_keys($u['ukuran']);
 
         return $daftar ? (string) $daftar[max(0, min(count($daftar) - 1, intdiv(count($daftar), 2) + $c['geser']))] : null;
+    }
+
+    /** Format per sekolah: No, Nama Sekolah, Siswa L, Siswa P, lalu satu kolom qty per barang. */
+    private function sheetOrderSekolah(Worksheet $sheet, int $jumlahSekolah): void
+    {
+        $akhir = self::BARIS;
+        $barang = $this->import->barang()->keyBy('id');
+        $tetap = [
+            ['No', 'opsional', 'Opsional. Nomor urut, tidak disimpan.', 6],
+            ['Nama Sekolah', 'wajib', 'WAJIB. Pilih dari daftar (sheet Referensi Sekolah). Satu sekolah satu baris.', 38],
+            ['Siswa L', 'opsional', 'Jumlah siswa laki-laki. Disarankan diisi (tampil di order dan dokumen). Kosong = 0.', 9],
+            ['Siswa P', 'opsional', 'Jumlah siswa perempuan. Disarankan diisi. Kosong = 0.', 9],
+            ['Jumlah Siswa', 'opsional', 'Total siswa. Isi bila rincian L/P tidak ada (misalnya order meja kursi). Bila Siswa L/P diisi, boleh dikosongkan.', 9],
+        ];
+        $k = 0;
+        foreach ($tetap as [$judul, $jenis, $keterangan, $lebar]) {
+            $huruf = Coordinate::stringFromColumnIndex(++$k);
+            $this->judulKolom($sheet, $huruf, $judul, self::WARNA[$jenis], $keterangan);
+            $sheet->getColumnDimension($huruf)->setWidth($lebar);
+        }
+        foreach ($this->import->kolomBarangPerSekolah() as $kol) {
+            if (! $kol['id']) {
+                continue; // ukuran ganda di master: tidak bisa diimport sampai master dirapikan
+            }
+            $b = $barang[$kol['id']];
+            $huruf = Coordinate::stringFromColumnIndex(++$k);
+            $this->judulKolom($sheet, $huruf, $kol['judul'], self::WARNA[$kol['jenis'] ? 'ukuran' : 'qty'],
+                'Qty ' . $b->nama_barang . ' untuk sekolah ini. Kosong = 0. Satuan: ' . ($b->satuan ?: '-') . '.');
+            $sheet->getColumnDimension($huruf)->setWidth(max(9, min(16, mb_strlen($kol['judul']) + 2)));
+        }
+
+        $ujung = Coordinate::stringFromColumnIndex($k);
+        $this->dropdownDaftar($sheet, "B2:B{$akhir}", self::SHEET_REF_SEKOLAH, $jumlahSekolah, 'Nama Sekolah');
+        $v = new DataValidation();
+        $v->setType(DataValidation::TYPE_WHOLE)->setOperator(DataValidation::OPERATOR_GREATERTHANOREQUAL)->setFormula1('0')
+            ->setAllowBlank(true)->setShowErrorMessage(true)->setErrorStyle(DataValidation::STYLE_STOP)
+            ->setErrorTitle('Jumlah tidak valid')->setError('Isi angka bulat 0 atau lebih.');
+        $sheet->setDataValidation("C2:{$ujung}{$akhir}", $v);
+
+        $sheet->getRowDimension(1)->setRowHeight(36);
+        $sheet->getStyle("A1:{$ujung}1")->getAlignment()->setWrapText(true)
+            ->setVertical(Alignment::VERTICAL_CENTER)->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("A1:{$ujung}1")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->setAutoFilter("A1:{$ujung}1");
+        $sheet->freezePane('C2');
+    }
+
+    private function sheetPetunjukPerSekolah(Worksheet $sheet, Collection $sekolah): void
+    {
+        $proyek = ProyekAktif::proyek();
+        $baris = [
+            'PETUNJUK IMPORT ORDER SEKOLAH (PER SEKOLAH, TANPA DATA SISWA)',
+            'Proyek: ' . ($proyek ? trim(($proyek->kode ?? '') . ' - ' . ($proyek->nama_perusahaan ?: $proyek->nama_aplikasi ?: '')) : '-')
+                . '   |   Dibuat: ' . now(env('TIMEZONE_WAKTU', 'Asia/Jakarta'))->format('d-m-Y H:i')
+                . '   |   ' . $sekolah->count() . ' sekolah, ' . $this->import->barang()->count() . ' barang',
+            '',
+            'CARA MENGISI',
+            '1. Sheet "' . ImportOrderSekolah::SHEET_ORDER . '": satu baris = satu sekolah, mulai baris 2.',
+            '2. Nama Sekolah: pilih dari dropdown. Siswa L dan Siswa P: jumlah siswa laki-laki dan perempuan. Tidak ada rinciannya (misalnya order meja kursi)? Isi Jumlah Siswa saja.',
+            '3. Kolom barang: qty untuk sekolah itu. Kolom ukuran ditulis "Baju 7", "Celana 4", "Sepatu 32", sama dengan Rekap Barang dan sheet Ringkasan. Kosong = 0.',
+            '4. Unggah di menu Order Sekolah > Import Excel. Sistem menampilkan pratinjau dulu; belum ada yang tersimpan sebelum Anda menekan Simpan.',
+            '',
+            'HASILNYA',
+            '- Satu order per sekolah dengan qty barang persis seperti di file. Tidak ada Data Siswa (daftar nama dan ukuran per siswa).',
+            '- Butuh daftar siswa beserta ukurannya (misalnya untuk dokumen Data Siswa)? Pakai template per siswa.',
+            '',
+            'ATURAN',
+            '- Semua atau tidak sama sekali: satu kesalahan saja membuat seluruh import dibatalkan.',
+            '- Satu sekolah satu baris. Sekolah yang sudah punya order ditolak.',
+            '- Judul kolom jangan diubah. Kolom barang yang tidak dipesan boleh dihapus. Kolom Nomor Order, Data Siswa, Total, Jenjang, Alamat, Kecamatan, dan Zona dilewati,',
+            '  jadi file Rekap Barang dari aplikasi juga bisa dipakai sebagai dasar.',
+            '- Peringatan (tetap bisa disimpan): jumlah siswa kosong, jumlah siswa beda dengan master sekolah, qty baju/celana/rok/sepatu lebih banyak dari jumlah siswa.',
+            '- Baris kosong dan baris TOTAL dilewati.',
+        ];
+        foreach ($baris as $i => $teks) {
+            if ($teks !== '') {
+                $sheet->setCellValueExplicit('A' . ($i + 1), $teks, DataType::TYPE_STRING);
+            }
+            if ($teks !== '' && $teks === mb_strtoupper($teks)) {
+                $sheet->getStyle('A' . ($i + 1))->getFont()->setBold(true);
+            }
+        }
+        $sheet->getStyle('A1')->getFont()->setSize(13);
+    }
+
+    private function sheetReferensiBarangPerSekolah(Worksheet $sheet): void
+    {
+        $barang = $this->import->barang()->keyBy('id');
+        $data = [];
+        foreach ($this->import->kolomBarangPerSekolah() as $kol) {
+            $b = $kol['id'] ? $barang[$kol['id']] : null;
+            $data[] = [$kol['judul'], $b?->nama_barang ?? '(lebih dari satu barang, rapikan master)', $b?->kode_barang, $b?->satuan, $b?->kategori];
+        }
+
+        $this->tulisTabel($sheet, ['Kolom di ' . ImportOrderSekolah::SHEET_ORDER, 'Barang', 'Kode Barang', 'Satuan', 'Kategori'],
+            $data, [18, 36, 16, 10, 22]);
     }
 
     private function sheetReferensiSekolah(Worksheet $sheet, Collection $sekolah): void

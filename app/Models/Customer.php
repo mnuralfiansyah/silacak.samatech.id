@@ -18,6 +18,7 @@ class Customer extends Model implements Auditable
     protected $fillable = [
         'kode_customer',
         'nama_customer',
+        'jenis_sekolah',
         'no_wa',
         'alamat',
         'provinsi_id',

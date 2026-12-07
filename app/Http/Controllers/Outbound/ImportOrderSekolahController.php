@@ -55,7 +55,8 @@ class ImportOrderSekolahController extends Controller
 
     public function template(Request $request)
     {
-        $template = new TemplateOrderSekolah($this->buatImport($request));
+        // ?format=sekolah: satu baris per sekolah tanpa data siswa. Bawaan: satu baris per siswa.
+        $template = new TemplateOrderSekolah($this->buatImport($request), $request->query('format') === 'sekolah');
 
         return response()->download($template->simpanSementara(), $template->namaFile())->deleteFileAfterSend();
     }

@@ -24,6 +24,7 @@ use App\Http\Controllers\Outbound\BastController;
 use App\Http\Controllers\Outbound\CustomerOrderController;
 use App\Http\Controllers\Outbound\ImportOrderSekolahController;
 use App\Http\Controllers\Outbound\UkuranSiswaOrderController;
+use App\Http\Controllers\Outbound\CocokkanOrderSekolahController;
 use App\Http\Controllers\Outbound\VerifikasiSekolahController;
 use App\Http\Controllers\Outbound\PickingPackingController;
 use App\Http\Controllers\Outbound\SuratJalanCustomerController;
@@ -214,6 +215,16 @@ Route::prefix('outbound')->middleware(['auth'])->group(function () {
         Route::post('customer_orders/import/batal', [ImportOrderSekolahController::class, 'batal'])
             ->name('customer_orders.import.batal');
     });
+    // Cek data sistem terhadap data manual: cocokkan file Excel dan rekap barang per order.
+    Route::middleware('permission:view.customer_orders')->group(function () {
+        Route::get('customer_orders/cocokkan', [CocokkanOrderSekolahController::class, 'form'])
+            ->name('customer_orders.cocokkan');
+        Route::post('customer_orders/cocokkan', [CocokkanOrderSekolahController::class, 'cocokkan'])
+            ->name('customer_orders.cocokkan.proses');
+        Route::get('customer_orders/rekap-barang', [CocokkanOrderSekolahController::class, 'rekap'])
+            ->name('customer_orders.rekap_barang');
+    });
+
     // Edit ukuran siswa (Data Siswa) order; qty barang berukuran ikut disesuaikan.
     Route::get('customer_orders/{id}/ukuran-siswa', [UkuranSiswaOrderController::class, 'edit'])
         ->whereNumber('id')

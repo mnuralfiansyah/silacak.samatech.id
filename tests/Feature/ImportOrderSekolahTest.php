@@ -387,6 +387,168 @@ class ImportOrderSekolahTest extends TestCase
         $this->assertSame('8', $citra->fresh()->ukuran_baju);
     }
 
+    public function test_cocokkan_excel_manual_dengan_data_sistem_dan_rekap_barang(): void
+    {
+        $admin = $this->admin(izin: ['view.customer_orders', 'create.customer_orders', 'edit.customer_orders']);
+        $baris = [
+            [1, 'SD NEGERI ALFA 1', 'AHMAD', 'L', '7', '7', null, '30', 1, 1],
+            [2, 'SD NEGERI ALFA 1', 'CITRA', 'P', '7', null, '7', '30', null, 1],
+            [3, 'SD NEGERI BETA 2', 'DEWI', 'P', '8', null, '7', null, null, 1],
+        ];
+        $this->simpan($admin, $this->pratinjau($admin, $this->file(self::JUDUL, $baris)))->assertRedirect(route('customer_orders.index'));
+        $cocokkan = fn (array $isi) => $this->actingAs($admin)
+            ->post(route('customer_orders.cocokkan.proses'), ['file' => $this->file(self::JUDUL, $isi)])
+            ->assertOk()->viewData('hasil');
+
+        // File yang sama dengan yang diimport: semua cocok, tidak ada yang berubah.
+        $hasil = $cocokkan($baris);
+        $this->assertSame(['sekolah' => 2, 'cocok' => 2, 'beda' => 0, 'tanpa_order' => 0, 'hanya_di_sistem' => 0, 'baris_tidak_terbaca' => 0], $hasil['jumlah']);
+        $this->assertSame(2, CustomerOrder::count());
+
+        // Ukuran CITRA diperbaiki di sistem (7 -> 8): file lama sekarang berbeda, lengkap dengan rinciannya.
+        $alfa = CustomerOrder::where('customer_id', $this->alfa->id)->sole();
+        $citra = CustomerOrderSiswa::where('customer_order_id', $alfa->id)->whereHas('siswa', fn ($q) => $q->where('nama', 'CITRA'))->sole();
+        $this->actingAs($admin)->put(route('customer_orders.ukuran_siswa.update', $alfa->id), ['ukuran' => [$citra->id => ['baju' => '8']]]);
+
+        $baris[0][5] = '12'; // ukuran di luar master tetap dibandingkan
+        $baris[] = [4, 'SD NEGERI BETA 2', 'EKO', 'L', '8', null, null, null, null, 1];
+        $hasil = $cocokkan($baris);
+        $this->assertSame(['sekolah' => 2, 'cocok' => 0, 'beda' => 2, 'tanpa_order' => 0, 'hanya_di_sistem' => 0, 'baris_tidak_terbaca' => 0], $hasil['jumlah']);
+
+        $sekolah = collect($hasil['sekolah'])->keyBy('nama');
+        $this->assertSame([
+            ['nama' => 'BAJU UK. 7', 'file' => 2, 'sistem' => 1],
+            ['nama' => 'BAJU UK. 8', 'file' => 0, 'sistem' => 1],
+            ['nama' => 'CELANA UK. 7', 'file' => 0, 'sistem' => 1],
+        ], $sekolah['SD NEGERI ALFA 1']['barang']);
+        $this->assertEqualsCanonicalizing([
+            ['nama' => 'AHMAD', 'pesan' => 'Baris 2. Ukuran Celana: file 12, sistem 7.'],
+            ['nama' => 'CITRA', 'pesan' => 'Baris 3. Ukuran Baju: file 7, sistem 8.'],
+        ], $sekolah['SD NEGERI ALFA 1']['siswa']);
+        $this->assertSame(['file' => [1, 1, 2], 'sistem' => [0, 1, 1]], $sekolah['SD NEGERI BETA 2']['lp']);
+        $this->assertSame([['nama' => 'EKO', 'pesan' => 'Ada di file (baris 5), tidak ada di Data Siswa sistem.']], $sekolah['SD NEGERI BETA 2']['siswa']);
+
+        $this->actingAs($admin)->post(route('customer_orders.cocokkan.proses'), ['file' => $this->file(self::JUDUL, $baris)])
+            ->assertSee('Sekolah yang berbeda')->assertSee('Ukuran Baju: file 7, sistem 8');
+
+        // Sekolah di file yang belum punya order.
+        $gamma = Customer::create(['nama_customer' => 'SD NEGERI GAMMA 3']);
+        $hasil = $cocokkan([[1, 'SD NEGERI GAMMA 3', 'FAJAR', 'L', '7', null, null, null, null, 1]]);
+        $this->assertSame('tanpa_order', $hasil['sekolah'][0]['status']);
+        $this->assertSame(2, $hasil['jumlah']['hanya_di_sistem']);
+        $this->assertSame($gamma->id, $hasil['sekolah'][0]['customer_id']);
+
+        // Rekap barang per order, kolom seperti sheet Ringkasan.
+        $respon = $this->actingAs($admin)->get(route('customer_orders.rekap_barang'))->assertOk();
+        $rekap = IOFactory::load($respon->baseResponse->getFile()->getPathname())->getActiveSheet()->toArray(null, false, false, false);
+        $judul = $rekap[0];
+        $this->assertSame(['No', 'Nomor Order', 'Nama Sekolah', 'L', 'P', 'Jumlah Siswa', 'Data Siswa'], array_slice($judul, 0, 7));
+        $kolom = array_flip($judul);
+        // (int): tes lain bisa mengganti value binder global PhpSpreadsheet, sehingga pembaca
+        // mengembalikan angka sebagai teks.
+        $baAlfa = collect($rekap)->first(fn ($r) => $r[2] === 'SD NEGERI ALFA 1');
+        $nilai = fn (string $judulKolom, ?array $r = null) => (int) ($r ?? $baAlfa)[$kolom[$judulKolom]];
+        $this->assertSame([1, 1, 2, 2], [$nilai('L'), $nilai('P'), $nilai('Data Siswa'), $nilai('TAS SEKOLAH')]);
+        $this->assertSame([1, 1], [$nilai('Baju 7'), $nilai('Baju 8')]);
+        $this->assertSame('TOTAL', end($rekap)[2]);
+        $this->assertSame(3, $nilai('TAS SEKOLAH', end($rekap)));
+    }
+
+    // ------------------------------------------------------------------ format per sekolah (tanpa siswa)
+
+    private const JUDUL_SEKOLAH = ['No', 'Nama Sekolah', 'Siswa L', 'Siswa P', 'Jumlah Siswa', 'Baju 7', 'Baju 8', 'Celana 7', 'Rok 7', 'Sepatu 30', 'BUKU TULIS', 'TAS SEKOLAH'];
+
+    public function test_template_per_sekolah_diisi_lalu_diimport_tanpa_data_siswa(): void
+    {
+        $admin = $this->admin(izin: ['view.customer_orders', 'create.customer_orders', 'edit.customer_orders']);
+        $respon = $this->actingAs($admin)->get(route('customer_orders.import.template', ['format' => 'sekolah']))->assertOk();
+        $this->assertStringContainsString('per_sekolah', $respon->headers->get('Content-Disposition'));
+        $buku = IOFactory::load($respon->baseResponse->getFile()->getPathname());
+        $this->assertSame(['Order Sekolah', 'Petunjuk', 'Referensi Sekolah', 'Referensi Barang'], $buku->getSheetNames());
+        $sheet = $buku->getSheetByName('Order Sekolah');
+        $this->assertSame(self::JUDUL_SEKOLAH, $this->baris($sheet, 1));
+
+        $this->tulis($sheet, 2, [1, 'SD NEGERI ALFA 1', 2, 1, null, 2, 1, 2, 1, 3, 3, 3]);
+        $this->tulis($sheet, 3, [2, 'SD NEGERI BETA 2', 1, 1, null, null, null, null, null, null, null, 2]);
+
+        $hasil = $this->pratinjau($admin, $this->simpanBuku($buku));
+        $this->assertSame('sekolah', $hasil['format']);
+        $this->assertSame([], $hasil['kesalahan']);
+        $this->assertSame([], $hasil['peringatan']);
+        $this->assertSame([2, 17], [$hasil['jumlah']['order'], $hasil['jumlah']['qty']]);
+        $this->actingAs($admin)->get(route('customer_orders.import'))->assertSee('Format per sekolah');
+
+        $this->simpan($admin, $hasil)->assertRedirect(route('customer_orders.index'))->assertSessionHas('success');
+
+        $alfa = CustomerOrder::where('customer_id', $this->alfa->id)->sole();
+        $this->assertSame([2, 1, 3, 15], [(int) $alfa->jumlah_pria, (int) $alfa->jumlah_wanita, (int) $alfa->jumlah_siswa, (int) $alfa->jumlah_qty]);
+        $this->assertSame(['ATK-01' => 3, 'BJU-07' => 2, 'BJU-08' => 1, 'CLN-07' => 2, 'ROK-07' => 1, 'SPT-30' => 3, 'TAS-01' => 3], $this->qty($alfa));
+        $this->assertSame(['TAS-01' => 2], $this->qty(CustomerOrder::where('customer_id', $this->beta->id)->sole()));
+        $this->assertSame(0, CustomerOrderSiswa::count());
+        $this->assertSame(0, Siswa::count());
+
+        // Tanpa Data Siswa: tombol Ukuran Siswa tidak muncul, order tetap bisa diubah lewat Ubah.
+        $this->actingAs($admin)->get(route('customer_orders.show', $alfa->id))->assertOk()
+            ->assertDontSee(route('customer_orders.ukuran_siswa.edit', $alfa->id))->assertSee(route('customer_orders.edit', $alfa->id));
+    }
+
+    public function test_format_per_sekolah_kesalahan_dan_peringatan(): void
+    {
+        $admin = $this->admin();
+
+        $hasil = $this->pratinjau($admin, $this->file(['Nama Sekolah', 'Siswa L', 'Siswa P', 'Baju 7', 'BARANG X'], [['SD NEGERI ALFA 1', 1, 1, 2, 1]]));
+        $this->assertSame('sekolah', $hasil['format']);
+        $this->assertStringStartsWith('Kolom tidak dikenali: "BARANG X".', $hasil['kesalahan'][0]['pesan']);
+
+        $hasil = $this->pratinjau($admin, $this->file(self::JUDUL_SEKOLAH, [
+            [1, 'SD NEGERI ALFA 1', 2, 1, null, 5, null, 3, null, null, null, 3],
+            [2, 'SD NEGERI TIDAK ADA', 1, 1, null, 1],
+            [3, 'SD NEGERI ALFA 1', 1, 1, null, 1],
+            [4, 'SD NEGERI BETA 2', null, null, null, null, null, null, null, null, null, '2,5'],
+            [5, 'SD NEGERI BETA 2', 1, 1],
+            [null, 'TOTAL', 5, 4, null, 6],
+        ]));
+        $pesan = array_column($hasil['kesalahan'], 'pesan');
+        $this->assertTrue(collect($pesan)->contains(fn ($p) => str_starts_with($p, 'Sekolah "SD NEGERI TIDAK ADA" tidak ditemukan di proyek ini.')));
+        $this->assertContains('Sekolah ini sudah ada di baris 2. Satu sekolah satu baris.', $pesan);
+        $this->assertContains('Qty TAS SEKOLAH "2,5" harus angka bulat.', $pesan);
+        $this->assertContains('Sekolah ini sudah ada di baris 5. Satu sekolah satu baris.', $pesan);
+        $this->assertSame(['Baris total dilewati.'], array_column($hasil['dilewati'], 'pesan'));
+
+        $hasil = $this->pratinjau($admin, $this->file(self::JUDUL_SEKOLAH, [
+            [1, 'SD NEGERI ALFA 1', 2, 1, null, 5, null, 3, null, null, null, 3],
+            [2, 'SD NEGERI BETA 2', null, null, null, null, null, null, null, null, null, 2],
+        ]));
+        $this->assertSame([], $hasil['kesalahan']);
+        $this->assertSame([
+            'Qty ukuran baju (5) lebih banyak dari jumlah siswa (3).',
+            'Qty ukuran celana (3) lebih banyak dari jumlah siswa L (2).',
+            'Jumlah siswa belum diisi (Siswa L/P atau Jumlah Siswa), jadi jumlah siswa order 0.',
+        ], array_column($hasil['peringatan'], 'pesan'));
+
+        $hasil = $this->pratinjau($admin, $this->file(self::JUDUL_SEKOLAH, [[1, 'SD NEGERI ALFA 1', 2, 1]]));
+        $this->assertSame(['Tidak ada barang yang dipesan untuk sekolah ini.'], array_column($hasil['kesalahan'], 'pesan'));
+    }
+
+    public function test_file_rekap_barang_bisa_dipakai_untuk_cocokkan_per_sekolah(): void
+    {
+        $admin = $this->admin(izin: ['view.customer_orders', 'create.customer_orders', 'edit.customer_orders']);
+        $this->simpan($admin, $this->pratinjau($admin, $this->file(self::JUDUL, [
+            [1, 'SD NEGERI ALFA 1', 'AHMAD', 'L', '7', '7', null, '30', 1, 1],
+            [2, 'SD NEGERI ALFA 1', 'CITRA', 'P', '8', null, '7', '30', null, 1],
+        ])));
+
+        $rekap = $this->actingAs($admin)->get(route('customer_orders.rekap_barang'))->assertOk()->baseResponse->getFile()->getPathname();
+        $berkas = new UploadedFile($rekap, 'rekap.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $hasil = $this->actingAs($admin)->post(route('customer_orders.cocokkan.proses'), ['file' => $berkas])->assertOk()->viewData('hasil');
+
+        $this->assertSame('sekolah', $hasil['baca']['format']);
+        $this->assertSame([], $hasil['baca']['kesalahan']);
+        $this->assertSame(1, $hasil['jumlah']['cocok']);
+        $this->assertSame(0, $hasil['jumlah']['beda']);
+        $this->assertSame([], $hasil['sekolah'][0]['siswa'], 'File per sekolah tidak membandingkan daftar siswa.');
+    }
+
     public function test_tanpa_izin_tambah_order_tidak_bisa_import(): void
     {
         $user = $this->admin(izin: ['view.customer_orders']);
