@@ -73,6 +73,7 @@
         .sj-nomor { font-weight: 700; font-size: 0.98rem; }
         .sj-customer { color: #6b7280; font-size: 0.85rem; margin-top: 0.15rem; }
         .sj-tanggal { color: #9ca3af; font-size: 0.78rem; margin-top: 0.2rem; }
+        .sj-proyek { color: #1d4ed8; font-size: 0.78rem; font-weight: 600; margin-top: 0.2rem; }
         .sj-chevron { float: right; color: #9ca3af; margin-top: 0.4rem; }
         .lanjut-kosong {
             text-align: center;
@@ -103,6 +104,9 @@
                     <i class="fas fa-chevron-right sj-chevron"></i>
                     <div class="sj-nomor">{{ $sj->nomor_surat_jalan ?: ('#' . $sj->id) }}</div>
                     <div class="sj-customer">{{ $sj->nama_customer ?: 'Customer tidak tercatat' }}</div>
+                    @if (($tampilkanProyek ?? false) && $sj->proyek)
+                        <div class="sj-proyek"><i class="fas fa-building mr-1"></i>{{ $sj->proyek->nama_perusahaan ?: $sj->proyek->kode }}</div>
+                    @endif
                     @if ($sj->tanggal_indonesia || $sj->tanggal)
                         <div class="sj-tanggal">{{ $sj->tanggal_indonesia ?: $sj->tanggal }}</div>
                     @endif

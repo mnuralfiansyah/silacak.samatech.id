@@ -13,7 +13,8 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission as SpatiePermission;
 use Spatie\Permission\PermissionRegistrar;
 use App\Models\Task; // <- pastikan ada
-use App\Models\Penyedia;
+use App\Support\ProyekAktif;
+use App\Support\RoleProyek;
 use App\Exports\GenericModelExport;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -27,11 +28,15 @@ class RoleController extends Controller
         }
 
         // Role bawaan (proyek_id kosong) dipakai semua proyek; role buatan proyek hanya di proyeknya.
-        if ($proyekId = \App\Support\ProyekAktif::id()) {
-            $query->where(fn ($q) => $q->whereNull('proyek_id')->orWhere('proyek_id', $proyekId));
-        }
+        return RoleProyek::terlihat($query);
+    }
 
-        return $query;
+    /** Jumlah akun per role, hanya akun di proyek aktif (role bawaan dipakai semua proyek). */
+    protected function hitungAkun($query)
+    {
+        $proyekId = ProyekAktif::id();
+
+        return $query->withCount(['users' => fn ($q) => $q->when($proyekId, fn ($q) => $q->where('users.proyek_id', $proyekId))]);
     }
     public function __construct()
     {
@@ -51,7 +56,7 @@ class RoleController extends Controller
         $sortBy     = $request->get('sort_by', 'created_at');
         $sortOrder  = $request->get('sort_order', 'desc');
 
-        $query = $this->applyRoleScope(Role::query()->withCount('users'));
+        $query = $this->applyRoleScope($this->hitungAkun(Role::query()));
 
         // Search
         if ($request->filled('search')) {
@@ -89,7 +94,7 @@ class RoleController extends Controller
         // ensure users_count via withCount similar to index
         $requestWith = clone $request;
         $queryCb = function () {
-            return $this->applyRoleScope(Role::query()->withCount('users'));
+            return $this->applyRoleScope($this->hitungAkun(Role::query()));
         };
         $export = new GenericModelExport(Role::class, $requestWith, $columns, $headings, 'roles.xlsx', $mapper, [], $queryCb);
         return Excel::download($export, 'roles.xlsx');
@@ -135,18 +140,15 @@ class RoleController extends Controller
         $permissions = $request->input('permissions', []);
         if (!is_array($permissions)) $permissions = [];
 
+        // Role baru selalu milik proyek yang sedang dibuka.
+        $proyekId = ProyekAktif::idUntukDataBaru();
+
         $validator = Validator::make($request->all(), [
-            'name'        => [
-                'required',
-                'string',
-                'max:100',
-                Rule::unique('roles', 'name'),
-            ],
+            'name'        => $this->aturanNama($proyekId),
             'permissions' => ['array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
         ], [
             'name.required' => 'Nama role wajib diisi',
-            'name.unique'   => 'Nama role sudah digunakan',
         ]);
 
         if ($validator->fails()) {
@@ -158,31 +160,15 @@ class RoleController extends Controller
         try {
             DB::beginTransaction();
 
-            // Cegah non-superadmin membuat role dengan nama dilindungi
-            $auth = auth()->user();
-            $isSuper = $auth && (method_exists($auth, 'hasRole') && ($auth->hasRole('superadmin') || $auth->hasRole('Super Admin')));
-            $requestedName = strtolower(trim($request->name));
-            if (!$isSuper && in_array($requestedName, ['superadmin', 'super admin'])) {
-                DB::rollBack();
-                return redirect()->back()->withInput()->with('error', 'Nama role ini dilindungi.');
-            }
-
-            $role = Role::create([
-                'name'       => trim($request->name),
-                'guard_name' => 'web',
-            ]);
-
-            if ($proyekId = \App\Support\ProyekAktif::id()) {
-                $role->proyek_id = $proyekId;
-                $role->save();
-            }
-
-            // Set penyedia_id ke role sesuai user login (jika ada)
+            // Lewat query builder, bukan Role::create(): Spatie menolak nama yang sudah dipakai
+            // proyek lain, padahal nama role cukup unik di dalam satu proyek.
             $authUser = auth()->user();
-            if ($authUser && $authUser->penyedia_id) {
-                $role->penyedia_id = $authUser->penyedia_id;
-                $role->save();
-            }
+            $role = Role::query()->create([
+                'name'        => trim($request->name),
+                'guard_name'  => 'web',
+                'proyek_id'   => $proyekId,
+                'penyedia_id' => $authUser?->penyedia_id ?: null,
+            ]);
 
             // Batasi assignment permission untuk non-superadmin
             $allowed = $this->getAllowedPermissionNamesForCurrentPenyedia();
@@ -249,16 +235,21 @@ Artisan::call('cache:clear');
     {
         try {
             $role = $this->applyRoleScope(Role::with('permissions'))->findOrFail($id);
+            if (! RoleProyek::bolehKelola($role, auth()->user())) {
+                return redirect()->route('roles.index')->with('error', RoleProyek::PESAN_BAWAAN);
+            }
             $tasks = Task::with('permissions')->orderBy('name')->get();
 
-            // Batasi task/permission list untuk non-superadmin
-            // $allowed = $this->getAllowedPermissionNamesForCurrentPenyedia();
-            // if (is_array($allowed)) {
-            //     $tasks = $tasks->map(function ($t) use ($allowed) {
-            //         $t->setRelation('permissions', $t->permissions->whereIn('name', $allowed)->values());
-            //         return $t;
-            //     })->filter(fn($t) => $t->permissions->isNotEmpty())->values();
-            // }
+            // Non-superadmin hanya melihat izin yang ia miliki sendiri, ditambah izin yang
+            // sudah ada di role ini (boleh dilepas, tidak boleh ditambah).
+            $allowed = $this->getAllowedPermissionNamesForCurrentPenyedia();
+            if (is_array($allowed)) {
+                $boleh = array_merge($allowed, $role->permissions->pluck('name')->all());
+                $tasks = $tasks->map(function ($t) use ($boleh) {
+                    $t->setRelation('permissions', $t->permissions->whereIn('name', $boleh)->values());
+                    return $t;
+                })->filter(fn($t) => $t->permissions->isNotEmpty())->values();
+            }
 
 
 
@@ -281,18 +272,18 @@ Artisan::call('cache:clear');
 
         $role = $this->applyRoleScope(Role::query())->findOrFail($id);
 
+        // Role bawaan (admin, sekolah, kurir, superadmin) dipakai semua proyek: hanya superadmin
+        // semua proyek yang boleh mengubahnya, supaya admin satu proyek tidak mengubah proyek lain.
+        if (! RoleProyek::bolehKelola($role, auth()->user())) {
+            return redirect()->route('roles.index')->with('error', RoleProyek::PESAN_BAWAAN);
+        }
+
         $validator = Validator::make($request->all(), [
-            'name'        => [
-                'required',
-                'string',
-                'max:100',
-                Rule::unique('roles', 'name')->ignore($role->id),
-            ],
+            'name'        => $this->aturanNama($role->proyek_id ? (int) $role->proyek_id : null, $role),
             'permissions' => ['array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
         ], [
             'name.required' => 'Nama role wajib diisi',
-            'name.unique'   => 'Nama role sudah digunakan',
         ]);
 
         if ($validator->fails()) {
@@ -301,31 +292,27 @@ Artisan::call('cache:clear');
                 ->with('error', 'Gagal mengupdate role. Periksa kembali input Anda.');
         }
 
+        // Nama role bawaan dipakai kode aplikasi, jadi tidak boleh diganti.
+        if (in_array($role->name, RoleProyek::BAWAAN, true) && trim($request->name) !== $role->name) {
+            return redirect()->back()->withInput()->with('error', 'Nama role bawaan "' . $role->name . '" tidak bisa diubah.');
+        }
+
+        // Tidak boleh menambahkan izin yang tidak dimiliki sendiri. Izin lama yang memang sudah
+        // ada di role ini boleh tetap dicentang.
+        $allowed = $this->getAllowedPermissionNamesForCurrentPenyedia();
+        if (is_array($allowed)) {
+            $invalid = array_values(array_diff($permissions, $allowed, $role->permissions()->pluck('name')->all()));
+            if (! empty($invalid)) {
+                return redirect()->back()->withInput()->with('error', 'Anda tidak berwenang memilih permission: ' . implode(', ', $invalid));
+            }
+        }
+
         try {
             DB::beginTransaction();
 
             $role->update([
                 'name' => trim($request->name),
             ]);
-
-            // Cegah non-superadmin mengubah nama role menjadi dilindungi
-            $auth = auth()->user();
-            $isSuper = $auth && (method_exists($auth, 'hasRole') && ($auth->hasRole('superadmin') || $auth->hasRole('Super Admin')));
-            $requestedName = strtolower(trim($request->name));
-            if (!$isSuper && in_array($requestedName, ['superadmin', 'super admin'])) {
-                DB::rollBack();
-                return redirect()->back()->withInput()->with('error', 'Nama role ini dilindungi.');
-            }
-
-            // Batasi assignment permission untuk non-superadmin
-            // $allowed = $this->getAllowedPermissionNamesForCurrentPenyedia();
-            // if (is_array($allowed)) {
-            //     $invalid = array_values(array_diff($permissions, $allowed));
-            //     if (!empty($invalid)) {
-            //         DB::rollBack();
-            //         return redirect()->back()->withInput()->with('error', 'Anda tidak berwenang memilih permission: ' . implode(', ', $invalid));
-            //     }
-            // }
 
             $role->syncPermissions($permissions);
 
@@ -359,11 +346,19 @@ Artisan::call('cache:clear');
             DB::beginTransaction();
 
             $role = $this->applyRoleScope(Role::query())->findOrFail($id);
-            if (in_array($role->name, ['superadmin', 'Super Admin'])) {
+            if (in_array($role->name, RoleProyek::BAWAAN, true)) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'message' => 'Role ini dilindungi dan tidak bisa dihapus'
+                    'message' => 'Role bawaan "' . $role->name . '" dipakai aplikasi dan tidak bisa dihapus'
                 ], 422);
+            }
+            if (! RoleProyek::bolehKelola($role, auth()->user())) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => RoleProyek::PESAN_BAWAAN,
+                ], 403);
             }
 
             $role->delete();
@@ -399,19 +394,27 @@ Artisan::call('cache:clear');
      */
     protected function getAllowedPermissionNamesForCurrentPenyedia(): ?array
     {
-        $user = auth()->user();
-        if (!$user) return [];
+        // Superadmin: semua. Akun penyedia: izin owner penyedianya. Akun lain (admin proyek):
+        // izin yang ia miliki sendiri, supaya tidak bisa membuat role yang lebih kuat dari dirinya.
+        return RoleProyek::izinBolehDiberikan(auth()->user());
+    }
 
-        if (method_exists($user, 'hasRole') && ($user->hasRole('superadmin') || $user->hasRole('Super Admin'))) {
-            return null; // all allowed
-        }
-
-        $penyediaId = $user->penyedia_id ?? null;
-        if (!$penyediaId) return [];
-
-        $penyedia = Penyedia::with('owner')->find($penyediaId);
-        if (!$penyedia || !$penyedia->owner) return [];
-
-        return $penyedia->owner->getAllPermissions()->pluck('name')->unique()->values()->all();
+    /** Aturan nama role: tidak memakai nama role bawaan, dan unik di proyeknya (boleh sama dengan proyek lain). */
+    protected function aturanNama(?int $proyekId, ?Role $role = null): array
+    {
+        return [
+            'required',
+            'string',
+            'max:100',
+            function ($attribute, $value, $fail) use ($proyekId, $role) {
+                $nama = trim((string) $value);
+                $tetap = $role && mb_strtolower($role->name) === mb_strtolower($nama);
+                if (! $tetap && RoleProyek::namaDicadangkan($nama)) {
+                    $fail('Nama "' . $nama . '" dipakai role bawaan sistem. Pakai nama lain.');
+                } elseif (RoleProyek::namaDipakai($nama, $proyekId, $role?->id)) {
+                    $fail('Nama role sudah digunakan');
+                }
+            },
+        ];
     }
 }

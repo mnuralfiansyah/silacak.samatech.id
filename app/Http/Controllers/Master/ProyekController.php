@@ -3,12 +3,18 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Models\Permission;
 use App\Models\Proyek;
 use App\Models\Setting;
+use App\Models\User;
+use App\Support\KurirPinGate;
 use App\Support\ProyekAktif;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Kelola proyek (hanya superadmin semua proyek) dan pilih proyek dari navbar.
@@ -44,15 +50,51 @@ class ProyekController extends Controller
         ]);
     }
 
+    /**
+     * Proyek baru sekaligus akun admin pertamanya (role admin, terhubung ke proyek ini), supaya
+     * proyek langsung bisa dipakai tanpa superadmin membuat akun di dalam proyek.
+     */
     public function store(Request $request)
     {
         $data = $this->validasi($request);
-        $proyek = new Proyek($data);
-        $this->simpanGambar($request, $proyek);
-        $proyek->save();
+
+        $proyek = DB::transaction(function () use ($request, $data) {
+            $proyek = new Proyek($data);
+            $this->simpanGambar($request, $proyek);
+            $proyek->aturPinKurir($request->input('pin_kurir'));
+            $proyek->save();
+
+            $admin = User::forceCreate([
+                'name' => trim($data['admin_name']),
+                'username' => trim($data['admin_username']),
+                'email' => filled($data['admin_email'] ?? null) ? trim($data['admin_email']) : null,
+                'password' => $data['admin_password'], // di-hash oleh cast model User
+                'email_verified_at' => now(),
+                'proyek_id' => $proyek->id,
+            ]);
+            $admin->syncRoles([$this->roleAdmin()]);
+
+            return $proyek;
+        });
 
         return redirect()->route('proyek.index')
-            ->with('success', 'Proyek "' . $proyek->namaTampil() . '" berhasil ditambahkan.');
+            ->with('success', 'Proyek "' . $proyek->namaTampil() . '" berhasil ditambahkan. Akun admin: '
+                . trim($data['admin_username']) . ' (role admin, hanya untuk proyek ini).');
+    }
+
+    /** Role admin bawaan (dipakai semua proyek). Dibuat dengan semua izin bila belum ada, seperti seeder. */
+    private function roleAdmin(): Role
+    {
+        $role = Role::query()->whereNull('proyek_id')->where('name', 'admin')->where('guard_name', 'web')->first();
+        if ($role) {
+            return $role;
+        }
+
+        $role = Role::query()->create(['name' => 'admin', 'guard_name' => 'web', 'proyek_id' => null]);
+        $role->syncPermissions(Permission::query()->where('guard_name', 'web')->pluck('name')->all());
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $role;
     }
 
     public function edit(Proyek $proyek)
@@ -65,6 +107,12 @@ class ProyekController extends Controller
         $data = $this->validasi($request, $proyek);
         $proyek->fill($data);
         $this->simpanGambar($request, $proyek);
+        // PIN kurir: kosong = tetap, centang hapus = kembali ke PIN umum.
+        if ($request->boolean('hapus_pin_kurir')) {
+            $proyek->aturPinKurir(null);
+        } elseif ($request->filled('pin_kurir')) {
+            $proyek->aturPinKurir($request->input('pin_kurir'));
+        }
         $proyek->save();
 
         return redirect()->route('proyek.index')
@@ -101,7 +149,17 @@ class ProyekController extends Controller
             }
         }
 
-        return $request->validate([
+        // Akun admin pertama hanya diminta saat proyek dibuat.
+        $akunAdmin = $proyek ? [] : [
+            'admin_name' => 'required|string|max:255',
+            'admin_username' => ['required', 'string', 'max:60', 'regex:/^[A-Za-z0-9._\-]+$/', Rule::unique('users', 'username')->whereNull('deleted_at')],
+            'admin_email' => ['nullable', 'string', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
+            'admin_password' => 'required|string|min:8|confirmed',
+        ];
+
+        return $request->validate($akunAdmin + [
+            'pin_kurir' => ['nullable', 'digits:6', $this->aturanPinKurir($proyek)],
+            'hapus_pin_kurir' => 'nullable|boolean',
             'kode' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_\-]+$/', Rule::unique('proyeks', 'kode')->ignore($proyek?->id)],
             'nama_aplikasi' => 'required|string|max:255',
             'tagline' => 'nullable|string|max:255',
@@ -132,7 +190,41 @@ class ProyekController extends Controller
             'logo.image' => 'Logo harus berupa gambar',
             'logo.mimes' => 'Logo harus berformat JPG atau PNG',
             'logo.max' => 'Ukuran logo maksimal 1 MB',
+            'admin_name.required' => 'Nama admin proyek wajib diisi',
+            'admin_username.required' => 'Username admin proyek wajib diisi',
+            'admin_username.regex' => 'Username hanya boleh huruf, angka, titik, garis bawah, dan tanda minus (tanpa spasi)',
+            'admin_username.unique' => 'Username sudah dipakai akun lain',
+            'admin_email.email' => 'Format email admin tidak valid',
+            'admin_email.unique' => 'Email sudah dipakai akun lain',
+            'admin_password.required' => 'Password admin proyek wajib diisi',
+            'admin_password.min' => 'Password admin minimal 8 karakter',
+            'admin_password.confirmed' => 'Konfirmasi password admin tidak sama',
+            'pin_kurir.digits' => 'PIN kurir harus 6 angka',
         ]);
+    }
+
+    /**
+     * PIN kurir proyek harus unik antar proyek dan berbeda dari PIN umum: PIN yang diketik kurir
+     * tanpa surat jalan tujuan menentukan proyeknya, jadi tidak boleh cocok ke dua proyek.
+     */
+    private function aturanPinKurir(?Proyek $proyek): \Closure
+    {
+        return function ($attribute, $value, $fail) use ($proyek) {
+            $pin = trim((string) $value);
+            if ($pin === '') {
+                return;
+            }
+            $umum = KurirPinGate::configuredPin();
+            if ($umum !== null && hash_equals($umum, $pin)) {
+                $fail('PIN kurir ini sama dengan PIN kurir umum (APP_KURIR_PASSWORD). Pakai PIN lain.');
+
+                return;
+            }
+            $lain = Proyek::query()->whereNotNull('pin_kurir')->when($proyek, fn ($q) => $q->whereKeyNot($proyek->id))->get();
+            if ($lain->contains(fn (Proyek $p) => $p->cocokPinKurir($pin))) {
+                $fail('PIN kurir ini sudah dipakai proyek lain. Pakai PIN lain.');
+            }
+        };
     }
 
     /** Simpan kop surat dan logo yang diunggah; file lama hasil unggahan dihapus. */

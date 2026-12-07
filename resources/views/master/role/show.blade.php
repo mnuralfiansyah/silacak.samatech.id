@@ -126,11 +126,15 @@
                                 <i class="fas fa-info-circle"></i> Informasi Role
                             </h3>
                             <div class="card-tools">
+                                @if (\App\Support\RoleProyek::bolehKelola($role, auth()->user()))
                                 @can('edit.roles')
                                 <a href="{{ route('roles.edit', $role->id) }}" class="btn btn-warning btn-sm">
                                     <i class="fas fa-edit"></i> Edit
                                 </a>
                                 @endcan
+                                @else
+                                <span class="badge badge-secondary" title="{{ \App\Support\RoleProyek::PESAN_BAWAAN }}">Bawaan semua proyek</span>
+                                @endif
                                 <a href="{{ route('roles.index') }}" class="btn btn-secondary btn-sm">
                                     <i class="fas fa-arrow-left"></i> Kembali
                                 </a>
@@ -298,12 +302,16 @@
                             </h3>
                         </div>
                         <div class="card-body">
+                            @php($bolehKelolaRole = \App\Support\RoleProyek::bolehKelola($role, auth()->user()))
+                            @if ($bolehKelolaRole)
                             @can('edit.roles')
                             <a href="{{ route('roles.edit', $role->id) }}" class="btn btn-warning btn-block mb-2">
                                 <i class="fas fa-edit"></i> Edit Role
                             </a>
                             @endcan
+                            @endif
 
+                            @if ($bolehKelolaRole && ! in_array($role->name, \App\Support\RoleProyek::BAWAAN, true))
                             @can('delete.roles')
                             <button type="button" class="btn btn-danger btn-block mb-2 btn-delete"
                                     data-id="{{ $role->id }}"
@@ -318,6 +326,7 @@
                                 @method('DELETE')
                             </form>
                             @endcan
+                            @endif
 
                             <a href="{{ route('roles.index') }}" class="btn btn-secondary btn-block">
                                 <i class="fas fa-arrow-left"></i> Kembali ke Daftar

@@ -23,6 +23,7 @@ use App\Http\Controllers\Inbound\InboundSummaryController;
 use App\Http\Controllers\Outbound\BastController;
 use App\Http\Controllers\Outbound\CustomerOrderController;
 use App\Http\Controllers\Outbound\ImportOrderSekolahController;
+use App\Http\Controllers\Outbound\UkuranSiswaOrderController;
 use App\Http\Controllers\Outbound\VerifikasiSekolahController;
 use App\Http\Controllers\Outbound\PickingPackingController;
 use App\Http\Controllers\Outbound\SuratJalanCustomerController;
@@ -213,6 +214,13 @@ Route::prefix('outbound')->middleware(['auth'])->group(function () {
         Route::post('customer_orders/import/batal', [ImportOrderSekolahController::class, 'batal'])
             ->name('customer_orders.import.batal');
     });
+    // Edit ukuran siswa (Data Siswa) order; qty barang berukuran ikut disesuaikan.
+    Route::get('customer_orders/{id}/ukuran-siswa', [UkuranSiswaOrderController::class, 'edit'])
+        ->whereNumber('id')
+        ->name('customer_orders.ukuran_siswa.edit');
+    Route::put('customer_orders/{id}/ukuran-siswa', [UkuranSiswaOrderController::class, 'update'])
+        ->whereNumber('id')
+        ->name('customer_orders.ukuran_siswa.update');
     Route::resource('customer_orders', CustomerOrderController::class)
         ->middleware('permission:view.customer_orders,create.customer_orders,edit.customer_orders,delete.customer_orders');
     Route::post('customer_orders/{id}/verify', [CustomerOrderController::class, 'verify'])
@@ -403,17 +411,20 @@ Route::prefix('pengiriman')->group(function () {
         ->name('pengiriman.index');
 
     // Hasil pengiriman yang sudah diterima: terbuka tanpa PIN.
+    // kurir.proyek: halaman per surat jalan berjalan di proyek surat jalan itu.
     Route::get('/{id}', [PengirimanController::class, 'show'])
+        ->middleware('kurir.proyek')
         ->whereNumber('id')
         ->name('pengiriman.show');
 
-    // Selama belum diterima, form pengiriman dijaga PIN kurir.
-    Route::middleware('kurir.pin')->group(function () {
-        // Cadangan terakhir kalau tujuan kurir tidak diketahui sama sekali:
-        // daftar surat jalan yang belum diantar, tinggal ditekan salah satu.
-        Route::get('lanjut', [PengirimanController::class, 'lanjut'])
-            ->name('pengiriman.lanjut');
+    // Cadangan terakhir kalau tujuan kurir tidak diketahui sama sekali:
+    // daftar surat jalan yang belum diantar, tinggal ditekan salah satu.
+    Route::get('lanjut', [PengirimanController::class, 'lanjut'])
+        ->middleware('kurir.pin')
+        ->name('pengiriman.lanjut');
 
+    // Selama belum diterima, form pengiriman dijaga PIN kurir.
+    Route::middleware(['kurir.proyek', 'kurir.pin'])->group(function () {
         Route::get('/{id}/edit', [PengirimanController::class, 'edit'])
             ->whereNumber('id')
             ->name('pengiriman.edit');

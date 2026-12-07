@@ -57,7 +57,29 @@ class Proyek extends Model implements Auditable
         'tanggal_mulai' => 'date',
         'tanggal_selesai' => 'date',
         'deleted_at' => 'datetime',
+        // PIN kurir khusus proyek. Disimpan terenkripsi (bukan hash) supaya bisa dicek tidak
+        // sama dengan PIN proyek lain. Diisi lewat aturPinKurir(), tidak lewat fill().
+        'pin_kurir' => 'encrypted',
     ];
+
+    protected $hidden = ['pin_kurir'];
+
+    public function punyaPinKurir(): bool
+    {
+        return trim((string) $this->pin_kurir) !== '';
+    }
+
+    public function cocokPinKurir(string $pin): bool
+    {
+        return $this->punyaPinKurir() && hash_equals((string) $this->pin_kurir, trim($pin));
+    }
+
+    /** Simpan PIN kurir proyek ini; null menghapusnya (kembali ke PIN umum). */
+    public function aturPinKurir(?string $pin): void
+    {
+        $pin = trim((string) $pin);
+        $this->forceFill(['pin_kurir' => $pin === '' ? null : $pin]);
+    }
 
     protected static function booted(): void
     {

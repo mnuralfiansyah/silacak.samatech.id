@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Urutan pemeriksaan:
  *  1. User yang sudah login lewat begitu saja (perilaku lama tidak berubah).
- *  2. Sesi browser yang sudah memasukkan PIN lewat sampai TTL habis.
+ *  2. Sesi browser yang sudah memasukkan PIN proyek surat jalan ini lewat sampai TTL habis.
  *  3. Surat jalan yang sudah is_terima lewat untuk permintaan baca, karena
  *     isinya hanya ditampilkan dan tidak bisa diubah lagi.
  *  4. Selain itu diarahkan ke halaman PIN, dan alamat yang tadi dituju
@@ -24,7 +24,12 @@ class EnsureKurirPin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user() || KurirPinGate::passed($request)) {
+        // Halaman satu surat jalan: PIN yang dicek adalah PIN proyek surat jalan itu, jadi lolos
+        // PIN proyek A tidak membuka surat jalan proyek B. Halaman tanpa surat jalan (daftar
+        // lanjut): cukup sudah lolos PIN mana pun; isinya disaring per proyek di controller.
+        $kunci = KurirPinGate::kunciSuratJalan($request->route('id'));
+
+        if ($request->user() || KurirPinGate::passed($request, $kunci)) {
             return $next($request);
         }
 

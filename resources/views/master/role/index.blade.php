@@ -133,9 +133,18 @@
                                     </thead>
                                     <tbody>
                                         @forelse($roles as $key => $role)
+                                        @php
+                                            $bolehKelola = \App\Support\RoleProyek::bolehKelola($role, auth()->user());
+                                            $bawaanSistem = in_array($role->name, \App\Support\RoleProyek::BAWAAN, true);
+                                        @endphp
                                         <tr>
                                             <td class="text-center">{{ $roles->firstItem() + $key }}</td>
-                                            <td><strong>{{ $role->name }}</strong></td>
+                                            <td>
+                                                <strong>{{ $role->name }}</strong>
+                                                @if ($role->proyek_id === null)
+                                                    <span class="badge badge-secondary ml-1" title="Dipakai semua proyek. Hanya superadmin semua proyek yang bisa mengubahnya.">Bawaan semua proyek</span>
+                                                @endif
+                                            </td>
                                             <td class="text-center">
                                                 <span class="badge badge-info">{{ $role->users_count ?? ($role->users->count() ?? 0) }}</span>
                                             </td>
@@ -151,12 +160,15 @@
                                                         </a>
                                                         @endcan
 
+                                                        @if ($bolehKelola)
                                                         @can('edit.roles')
                                                         <a class="dropdown-item" href="{{ route('roles.edit', $role->id) }}">
                                                             <i class="fas fa-edit text-warning"></i> Edit
                                                         </a>
                                                         @endcan
+                                                        @endif
 
+                                                        @if ($bolehKelola && ! $bawaanSistem)
                                                         @can('delete.roles')
                                                         <div class="dropdown-divider"></div>
                                                         <a class="dropdown-item btn-delete"
@@ -167,6 +179,7 @@
                                                             <i class="fas fa-trash text-danger"></i> Hapus
                                                         </a>
                                                         @endcan
+                                                        @endif
                                                     </div>
                                                 </div>
 

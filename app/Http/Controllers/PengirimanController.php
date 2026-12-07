@@ -7,6 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use App\Models\SuratJalanCustomer;
 use App\Models\Kurir;
+use App\Models\Proyek;
 use App\Models\User;
 use Illuminate\Container\Attributes\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ use Illuminate\Support\Str;
 use App\Services\SuratJalanGabunganService;
 use App\Support\ExpiredCsrfResponder;
 use App\Support\KurirPinGate;
+use App\Support\ProyekAktif;
 
 class PengirimanController extends Controller
 {
@@ -274,17 +276,21 @@ class PengirimanController extends Controller
             KurirPinGate::setIntended($request, $next);
         }
 
-        // User yang sudah login, atau sesi yang sudah lolos PIN, tidak perlu
+        // PIN yang diminta: PIN proyek surat jalan yang dituju (null = belum ada tujuan).
+        $tujuan = $next ?: KurirPinGate::peekIntended($request);
+        $kunciTujuan = KurirPinGate::kunciDariUrl($tujuan);
+
+        // User yang sudah login, atau sesi yang sudah lolos PIN proyek itu, tidak perlu
         // mengetik apa-apa lagi.
-        if ($request->user() || KurirPinGate::passed($request)) {
+        if ($request->user() || KurirPinGate::passed($request, $kunciTujuan)) {
             return $this->afterPin($request);
         }
 
         return response()
             ->view('pengiriman.pin', [
                 'pinLength' => 6,
-                'pinConfigured' => KurirPinGate::configuredPin() !== null,
-                'next' => $next ?: KurirPinGate::peekIntended($request),
+                'pinConfigured' => $kunciTujuan !== null ? KurirPinGate::pinUntukKunci($kunciTujuan) !== null : KurirPinGate::adaPin(),
+                'next' => $tujuan,
                 'notice' => $request->session()->get('pin_notice'),
             ])
             // Halaman ini membawa token CSRF. Jangan sampai salinan lamanya
@@ -332,18 +338,34 @@ class PengirimanController extends Controller
             ->route('pengiriman.pin', $next ? ['next' => $next] : [])
             ->withErrors(['pin' => $pesan]);
 
-        if (KurirPinGate::configuredPin() === null) {
-            return $kembali('PIN kurir belum diatur pada server. Hubungi admin.');
-        }
+        $formatBenar = (bool) preg_match('/^\d{6}$/', $pin);
 
-        if (! preg_match('/^\d{6}$/', $pin) || ! KurirPinGate::matches($pin)) {
-            return $kembali('PIN salah. Silakan coba lagi.');
+        // Ada surat jalan yang dituju: PIN harus PIN proyek surat jalan itu.
+        $kunci = KurirPinGate::kunciDariUrl($next ?: KurirPinGate::peekIntended($request));
+        if ($kunci !== null) {
+            if (KurirPinGate::pinUntukKunci($kunci) === null) {
+                return $kembali('PIN kurir untuk proyek surat jalan ini belum diatur. Hubungi admin.');
+            }
+            if (! $formatBenar || ! KurirPinGate::matches($pin, $kunci)) {
+                return $kembali($formatBenar && KurirPinGate::kunciUntukPin($pin) !== null
+                    ? 'PIN ini untuk proyek lain. Masukkan PIN kurir proyek surat jalan ini.'
+                    : 'PIN salah. Silakan coba lagi.');
+            }
+        } else {
+            // Tanpa tujuan: PIN menentukan proyeknya sendiri (PIN proyek unik antar proyek).
+            if (! KurirPinGate::adaPin()) {
+                return $kembali('PIN kurir belum diatur pada server. Hubungi admin.');
+            }
+            $kunci = $formatBenar ? KurirPinGate::kunciUntukPin($pin) : null;
+            if ($kunci === null) {
+                return $kembali('PIN salah. Silakan coba lagi.');
+            }
         }
 
         // regenerate() di dalam remember() mengganti id session, jadi alamat
         // tujuan diambil dulu sebelum penanda lolos PIN disimpan.
         $intended = KurirPinGate::pullIntended($request);
-        KurirPinGate::remember($request);
+        KurirPinGate::remember($request, $kunci);
 
         return $this->afterPin($request, $intended);
     }
@@ -367,9 +389,15 @@ class PengirimanController extends Controller
 
         // Tujuan hilang (misalnya session sempat mati). Surat jalan terakhir
         // yang dibuka di browser ini masih diingat lewat cookie, jadi kurir
-        // langsung dikembalikan ke sana tanpa mengetik apa pun.
-        if ($terakhir = KurirPinGate::lastShipmentId($request)) {
-            return redirect()->route('pengiriman.edit', $terakhir);
+        // langsung dikembalikan ke sana tanpa mengetik apa pun, asal PIN yang
+        // tadi dimasukkan bukan PIN proyek lain (surat jalan yang sudah tidak ada
+        // tetap diarahkan seperti dulu; halamannya sendiri yang menjawab).
+        $terakhir = KurirPinGate::lastShipmentId($request);
+        if ($terakhir) {
+            $kunci = KurirPinGate::kunciSuratJalan($terakhir);
+            if ($kunci === null || KurirPinGate::passed($request, $kunci)) {
+                return redirect()->route('pengiriman.edit', $terakhir);
+            }
         }
 
         // Benar-benar tidak ada petunjuk: tampilkan daftar surat jalan yang
@@ -383,7 +411,25 @@ class PengirimanController extends Controller
      */
     public function lanjut(Request $request)
     {
-        $daftar = SuratJalanCustomer::query()
+        $query = SuratJalanCustomer::query();
+
+        // Kurir tanpa login tidak punya proyek: daftar hanya berisi proyek yang PIN-nya sudah
+        // dimasukkan di browser ini. Bila browser ini pernah membuka surat jalan (dan PIN
+        // proyeknya sudah benar), daftar dibatasi lagi ke proyek surat jalan itu.
+        if (! $request->user()) {
+            $this->saringProyekKurir($request, $query);
+
+            $terakhir = KurirPinGate::lastShipmentId($request);
+            if ($terakhir && KurirPinGate::passed($request, KurirPinGate::kunciSuratJalan($terakhir) ?? '-')) {
+                $proyekId = DB::table('surat_jalan_customers')->where('id', $terakhir)->value('proyek_id');
+                if ($proyekId) {
+                    ProyekAktif::tetapkanUntukRequest($request, (int) $proyekId);
+                }
+            }
+        }
+
+        $daftar = $query
+            ->with('proyek:id,kode,nama_perusahaan')
             ->where(function ($q) {
                 $q->whereNull('is_terima')->orWhere('is_terima', 0);
             })
@@ -394,7 +440,31 @@ class PengirimanController extends Controller
 
         return view('pengiriman.lanjut', [
             'daftar' => $daftar,
+            // Masih tercampur beberapa proyek: tiap baris diberi nama proyeknya.
+            'tampilkanProyek' => $daftar->pluck('proyek_id')->filter()->unique()->count() > 1,
         ]);
+    }
+
+    /**
+     * Batasi query surat jalan ke proyek yang PIN-nya sudah dimasukkan di browser ini:
+     * proyek dengan PIN sendiri lewat PIN-nya, proyek tanpa PIN sendiri lewat PIN umum.
+     */
+    private function saringProyekKurir(Request $request, $query): void
+    {
+        $lolos = KurirPinGate::kunciLolos($request);
+        $umum = in_array(KurirPinGate::UMUM, $lolos, true);
+        $proyekIds = collect($lolos)
+            ->filter(fn (string $kunci) => str_starts_with($kunci, 'proyek:'))
+            ->map(fn (string $kunci) => (int) substr($kunci, 7))
+            ->merge($umum ? Proyek::query()->whereNull('pin_kurir')->pluck('id') : [])
+            ->unique()->values()->all();
+
+        $query->where(function ($q) use ($proyekIds, $umum) {
+            $q->whereIn('surat_jalan_customers.proyek_id', $proyekIds ?: [0]);
+            if ($umum) {
+                $q->orWhereNull('surat_jalan_customers.proyek_id');
+            }
+        });
     }
 
     /**

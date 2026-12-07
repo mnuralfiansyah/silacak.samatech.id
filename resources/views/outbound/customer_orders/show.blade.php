@@ -54,6 +54,10 @@
                                 @can('edit.customer_orders')
                                     <a href="{{ route('customer_orders.edit', $co->id) }}"
                                         class="btn btn-primary btn-sm">Ubah</a>
+                                    @if ($data_siswas->isNotEmpty())
+                                        <a href="{{ route('customer_orders.ukuran_siswa.edit', $co->id) }}"
+                                            class="btn btn-outline-primary btn-sm"><i class="fas fa-ruler"></i> Ukuran Siswa</a>
+                                    @endif
                                 @endcan
                             @endif
                             @can('edit.customer_orders')

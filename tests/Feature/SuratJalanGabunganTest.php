@@ -465,9 +465,10 @@ class SuratJalanGabunganTest extends TestCase
         $this->assertStringContainsString('SJC-GABUNGAN-' . $induk->nomor_surat_jalan, $response->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF', $response->getContent());
 
-        $urlInduk = rtrim(config('app.url'), '/') . '/pengiriman/' . $induk->id . '/edit';
+        $urlInduk = $induk->urlQrPengiriman();
+        $this->assertStringStartsWith(rtrim(config('app.url'), '/') . '/pengiriman/' . $induk->id . '/edit', $urlInduk);
         $this->assertContains($urlInduk, $qr->urls);
-        $this->assertNotContains(rtrim(config('app.url'), '/') . '/pengiriman/' . $anggota->id . '/edit', $qr->urls);
+        $this->assertNotContains($anggota->urlQrPengiriman(), $qr->urls);
 
         $data = end($dataSuratJalan);
         $this->assertSame($induk->id, $data['sj']->id);
@@ -576,7 +577,7 @@ class SuratJalanGabunganTest extends TestCase
 
         $this->assertSame('inline; filename="SJC-GABUNGAN-' . $induk->nomor_surat_jalan . '-SJ-V2.pdf"', $response->headers->get('Content-Disposition'));
         $this->assertSame(['pdf_v2'], $this->namaDokumen($view));
-        $this->assertSame([rtrim(config('app.url'), '/') . '/pengiriman/' . $induk->id . '/edit'], array_values(array_unique($qr->urls)));
+        $this->assertSame([$induk->urlQrPengiriman()], array_values(array_unique($qr->urls)));
     }
 
     public function test_cetak_gabungan_ditolak_bila_tidak_ada_dokumen_yang_valid(): void

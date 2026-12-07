@@ -320,10 +320,8 @@
                         <td
                             style="width: 33%; text-align: right; vertical-align: top; border: none;vertical-align: top; padding-top: 2px;padding-right: 70px;">
                             @php
-                                // QR mengarah ke form pengiriman kurir. Host diambil dari APP_URL,
-                                // bukan dari request, supaya tetap benar walau PDF dibuka admin
-                                // dari alamat lain (misalnya 127.0.0.1).
-                                $qrPengirimanUrl = rtrim(config('app.url'), '/') . '/pengiriman/' . $sj->id . '/edit';
+                                // QR mengarah ke form pengiriman kurir (lihat SuratJalanCustomer::urlQrPengiriman).
+                                $qrPengirimanUrl = \App\Models\SuratJalanCustomer::urlQrUntuk($sj->id, $sj->proyek_id);
                             @endphp
                             <img src="data:image/png;base64, {!! base64_encode(
                                 \QrCode::format('png')->size(130)->margin(0)->errorCorrection('L')->generate($qrPengirimanUrl),

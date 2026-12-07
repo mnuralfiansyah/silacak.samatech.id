@@ -113,6 +113,75 @@
                                 ])
                             </div>
                         </div>
+
+                        @unless ($proyek->exists)
+                            <div class="card card-danger card-outline">
+                                <div class="card-header"><h3 class="card-title"><i class="fas fa-user-shield"></i> Akun Admin Proyek</h3></div>
+                                <div class="card-body">
+                                    <p class="text-muted small mb-3">
+                                        Akun pertama untuk proyek ini, dengan role <strong>admin</strong>. Akun ini hanya bisa membuka data proyek ini.
+                                        Role yang nanti dibuat admin hanya berlaku di proyek ini.
+                                    </p>
+                                    <div class="form-group">
+                                        <label for="admin_name">Nama <span class="text-danger">*</span></label>
+                                        <input type="text" id="admin_name" name="admin_name" class="form-control @error('admin_name') is-invalid @enderror"
+                                            value="{{ old('admin_name') }}" placeholder="Admin Cakra" required>
+                                    </div>
+                                    <div class="form-row">
+                                        <div class="form-group col-md-6">
+                                            <label for="admin_username">Username <span class="text-danger">*</span></label>
+                                            <input type="text" id="admin_username" name="admin_username" class="form-control @error('admin_username') is-invalid @enderror"
+                                                value="{{ old('admin_username') }}" placeholder="admin_cakra" autocomplete="off" required>
+                                            <small class="form-text text-muted">Untuk login. Tanpa spasi.</small>
+                                        </div>
+                                        <div class="form-group col-md-6">
+                                            <label for="admin_email">Email</label>
+                                            <input type="email" id="admin_email" name="admin_email" class="form-control @error('admin_email') is-invalid @enderror"
+                                                value="{{ old('admin_email') }}" autocomplete="off">
+                                            <small class="form-text text-muted">Boleh dikosongkan.</small>
+                                        </div>
+                                    </div>
+                                    <div class="form-row">
+                                        <div class="form-group col-md-6 mb-0">
+                                            <label for="admin_password">Password <span class="text-danger">*</span></label>
+                                            <input type="password" id="admin_password" name="admin_password" class="form-control @error('admin_password') is-invalid @enderror"
+                                                minlength="8" autocomplete="new-password" required>
+                                            <small class="form-text text-muted">Minimal 8 karakter.</small>
+                                        </div>
+                                        <div class="form-group col-md-6 mb-0">
+                                            <label for="admin_password_confirmation">Ulangi password <span class="text-danger">*</span></label>
+                                            <input type="password" id="admin_password_confirmation" name="admin_password_confirmation" class="form-control"
+                                                minlength="8" autocomplete="new-password" required>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endunless
+
+                        <div class="card card-secondary card-outline">
+                            <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> PIN Kurir</h3></div>
+                            <div class="card-body">
+                                <p class="text-muted small mb-3">
+                                    Diminta saat kurir membuka QR surat jalan proyek ini (tanpa login). Dengan PIN sendiri, kurir proyek lain
+                                    tidak bisa mengisi pengiriman proyek ini. Kosong = memakai PIN kurir umum.
+                                </p>
+                                <div class="form-group mb-0">
+                                    <label for="pin_kurir">PIN kurir proyek (6 angka)</label>
+                                    <input type="text" id="pin_kurir" name="pin_kurir" inputmode="numeric" maxlength="6" pattern="\d{6}"
+                                        class="form-control @error('pin_kurir') is-invalid @enderror" value="{{ old('pin_kurir') }}" autocomplete="off"
+                                        placeholder="{{ $proyek->punyaPinKurir() ? 'Kosongkan bila tidak diganti' : 'Contoh: 482915' }}">
+                                    @if ($proyek->punyaPinKurir())
+                                        <small class="form-text text-muted">PIN saat ini: <code>{{ $proyek->pin_kurir }}</code>. Isi untuk mengganti.</small>
+                                        <div class="custom-control custom-checkbox mt-2">
+                                            <input type="checkbox" class="custom-control-input" id="hapus_pin_kurir" name="hapus_pin_kurir" value="1" @checked(old('hapus_pin_kurir'))>
+                                            <label class="custom-control-label" for="hapus_pin_kurir">Hapus PIN proyek (kembali ke PIN kurir umum)</label>
+                                        </div>
+                                    @else
+                                        <small class="form-text text-muted">Saat ini memakai PIN kurir umum.</small>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="col-lg-6">

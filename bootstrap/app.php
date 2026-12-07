@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'school.no.dashboard' => \App\Http\Middleware\RedirectSchoolUsersFromDashboard::class,
             'kurir.pin' => \App\Http\Middleware\EnsureKurirPin::class,
+            'kurir.proyek' => \App\Http\Middleware\ProyekSuratJalanKurir::class,
             'superadmin.global' => \App\Http\Middleware\HanyaSuperadminGlobal::class,
         ]);
 

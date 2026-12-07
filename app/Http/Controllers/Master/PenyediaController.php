@@ -203,16 +203,19 @@ class PenyediaController extends Controller
             ]);
 
             // Create a dedicated owner role for this penyedia and attach selected permissions
+            // Role owner ikut proyek penyedianya, supaya tidak muncul di proyek lain.
             $roleName = 'owner_penyedia_' . $penyedia->id;
             $role = Role::firstOrCreate([
                 'name'       => $roleName,
                 'guard_name' => 'web',
+            ], [
+                'proyek_id'  => $penyedia->proyek_id,
             ]);
             if (!empty($permissions)) {
                 $role->syncPermissions($permissions);
             }
-            // Assign role to owner
-            $owner->syncRoles([$role->name]);
+            // Assign role to owner (objek role, bukan nama)
+            $owner->syncRoles([$role]);
 
             // Link owner back to penyedia
             $penyedia->update(['owner_user_id' => $owner->id]);
@@ -346,10 +349,12 @@ Artisan::call('cache:clear');
                     $role->syncPermissions([]);
                 }
             } else {
-                // Jika role belum ada (kemungkinan data lama), buat role baru
+                // Jika role belum ada (kemungkinan data lama), buat role baru di proyek penyedianya
                 $role = Role::firstOrCreate([
                     'name'       => $roleName,
                     'guard_name' => 'web',
+                ], [
+                    'proyek_id'  => $penyedia->proyek_id,
                 ]);
 
                 if (!empty($permissions)) {
@@ -358,7 +363,7 @@ Artisan::call('cache:clear');
 
                 // Pastikan owner punya role ini
                 if ($penyedia->owner) {
-                    $penyedia->owner->syncRoles([$role->name]);
+                    $penyedia->owner->syncRoles([$role]);
                 }
             }
 

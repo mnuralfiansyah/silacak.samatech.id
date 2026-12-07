@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\User;
 use App\Exports\GenericModelExport;
 use App\Support\ProyekAktif;
+use App\Support\RoleProyek;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -17,7 +18,9 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class UserController extends Controller
 {
-    public const PESAN_PILIH_PROYEK = 'Akun selain superadmin wajib terhubung ke proyek (tanpa proyek tidak bisa login). '
+    public const PESAN_ROLE_PROYEK_LAIN = 'Role ini bukan role bawaan dan bukan role proyek ini, jadi tidak bisa dipilih.';
+
+    public const PESAN_PILIH_PROYEK ='Akun selain superadmin wajib terhubung ke proyek (tanpa proyek tidak bisa login). '
         . 'Anda sedang di mode Semua Proyek: pilih proyeknya dulu di navbar, lalu buat akunnya.';
 
     public function __construct()
@@ -74,13 +77,10 @@ class UserController extends Controller
         // Untuk filter dropdown role di view
         $authIsSuperadmin = $request->user()
             && ($request->user()->hasRole('superadmin') || $request->user()->hasRole('Super Admin'));
-        $roles = Role::query()
-            ->when(!$authIsSuperadmin, function ($q) {
-                $q->whereNotIn('name', ['superadmin', 'Super Admin']);
-            })
-            ->where('guard_name', 'web')
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        // Role bawaan + role proyek ini saja (role buatan proyek lain tidak terlihat).
+        $roles = RoleProyek::bolehDipilih(Role::query(), $request->user())
+            ->orderBy('roles.name')
+            ->get(['roles.id', 'roles.name']);
 
         return view('master.user.index', compact('users', 'roles'));
     }
@@ -140,15 +140,10 @@ class UserController extends Controller
         // Cek apakah user login punya role superadmin
         $authIsSuperadmin = $user && ($user->hasRole('superadmin') || $user->hasRole('Super Admin'));
 
-        // Jika superadmin -> tampilkan semua role
-        // Jika bukan -> sembunyikan role superadmin dari daftar
-        $roles = \Spatie\Permission\Models\Role::query()
-            ->when(!$authIsSuperadmin, function ($q) {
-                $q->whereNotIn('name', ['superadmin', 'Super Admin']);
-            })
-            ->where('guard_name', 'web')
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        // Role bawaan + role proyek ini. Role superadmin hanya untuk superadmin.
+        $roles = RoleProyek::bolehDipilih(Role::query(), $user)
+            ->orderBy('roles.name')
+            ->get(['roles.id', 'roles.name']);
 
         $penyedias = \App\Models\Penyedia::orderBy('nama_penyedia')->get(['id','nama_penyedia']);
         $customers = $this->applyPenyediaScope(Customer::orderBy('nama_customer'), $user)
@@ -225,6 +220,11 @@ class UserController extends Controller
                 DB::rollBack();
                 return redirect()->back()->withInput()->with('error', 'Anda tidak berwenang memilih role Super Admin.');
             }
+            // Hanya role bawaan atau role proyek ini; role buatan proyek lain tidak bisa dipakai.
+            if (! RoleProyek::bolehDipilihId($role->id, $auth)) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', self::PESAN_ROLE_PROYEK_LAIN);
+            }
 
             // Selain superadmin, akun wajib punya proyek (tanpa proyek tidak bisa login). Akun baru
             // otomatis milik proyek aktif; di mode Semua Proyek belum ada proyek yang dipilih.
@@ -243,8 +243,9 @@ class UserController extends Controller
                 'customer_id' => $role->name === 'sekolah' ? $request->customer_id : null,
             ]);
 
-            // Assign role dari role_id (non-superadmin tidak boleh assign Super Admin)
-            $user->syncRoles([$role->name]); // gunakan sync agar single role
+            // Assign role dari role_id (non-superadmin tidak boleh assign Super Admin). Objek role,
+            // bukan nama: nama role boleh sama di proyek lain.
+            $user->syncRoles([$role]); // gunakan sync agar single role
             MenuHelper::clearUserCache($user->id);
 
             DB::commit();
@@ -292,14 +293,10 @@ class UserController extends Controller
                     ->with('error', 'Anda tidak berwenang mengedit user superadmin.');
             }
 
-            // Ambil daftar role (hide superadmin jika bukan superadmin)
-            $roles = Role::query()
-                ->when(!$authIsSuperadmin, function ($q) {
-                    $q->whereNotIn('name', ['superadmin', 'Super Admin']);
-                })
-                ->where('guard_name', 'web')
-                ->orderBy('name')
-                ->get(['id', 'name']);
+            // Role bawaan + role proyek akun ini (hide superadmin jika bukan superadmin)
+            $roles = ProyekAktif::pakai($user->proyek_id ?: ProyekAktif::id(), fn () => RoleProyek::bolehDipilih(Role::query(), $authUser)
+                ->orderBy('roles.name')
+                ->get(['roles.id', 'roles.name']));
 
             // Ambil role_id pertama (jika multi-role)
             $currentRoleId = optional($user->roles->first())->id;
@@ -403,6 +400,11 @@ class UserController extends Controller
                 DB::rollBack();
                 return redirect()->back()->withInput()->with('error', 'Anda tidak berwenang memilih role Super Admin.');
             }
+            // Role dicek terhadap proyek akun yang diubah: role bawaan atau role proyek akun itu.
+            if (! ProyekAktif::pakai($user->proyek_id ?: ProyekAktif::id(), fn () => RoleProyek::bolehDipilihId($role->id, $auth))) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', self::PESAN_ROLE_PROYEK_LAIN);
+            }
 
             if (! $user->proyek_id && ! in_array($role->name, ['superadmin', 'Super Admin'], true) && ProyekAktif::perluSaring()) {
                 DB::rollBack();
@@ -415,8 +417,8 @@ class UserController extends Controller
 
             $user->update($payload);
 
-            // Update role (non-superadmin tidak boleh assign Super Admin)
-            $user->syncRoles([$role->name]);
+            // Update role (non-superadmin tidak boleh assign Super Admin). Objek role, bukan nama.
+            $user->syncRoles([$role]);
             MenuHelper::clearUserCache($user->id);
 
             DB::commit();

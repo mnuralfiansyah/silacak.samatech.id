@@ -201,12 +201,17 @@ class GabunganProyekTest extends TestCase
                 'status' => 'aktif',
                 'tanggal_mulai' => '2026-07-01',
                 'tanggal_selesai' => '',
+                'admin_name' => 'Admin Cakra',
+                'admin_username' => 'admin_cakra',
+                'admin_password' => 'rahasia123',
+                'admin_password_confirmation' => 'rahasia123',
             ])
             ->assertRedirect(route('proyek.index'))
             ->assertSessionHasNoErrors();
 
         $cakra = Proyek::query()->where('kode', 'cakra')->firstOrFail();
         $this->assertNull($cakra->tanggal_selesai);
+        $this->assertSame($cakra->id, (int) User::withoutGlobalScopes()->where('username', 'admin_cakra')->value('proyek_id'));
 
         $this->put(route('proyek.update', $cakra), [
             'kode' => 'cakra',

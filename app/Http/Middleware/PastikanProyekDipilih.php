@@ -26,6 +26,13 @@ class PastikanProyekDipilih
         'users.*',
         'login',
         'verification.*',
+        // Halaman kurir per surat jalan (scan QR): proyeknya diambil dari surat jalan itu
+        // oleh middleware kurir.proyek, jadi tidak perlu memilih proyek dulu.
+        'pengiriman.show',
+        'pengiriman.edit',
+        'pengiriman.update',
+        'pengiriman.terima',
+        'pengiriman.foto.unduh',
     ];
 
     public function handle(Request $request, Closure $next)

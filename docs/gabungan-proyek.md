@@ -22,6 +22,48 @@ memakai satu kode, satu database, dan satu domain. Basis kode diambil dari `inte
 - Nomor dokumen (CO, PO, SJC, dll.) unik per proyek (`ProyekAktif::unique()`).
 - Tabel `id_lama` disiapkan untuk memetakan id lama ke id baru saat data proyek lain diimpor.
 
+## Proyek baru, akun admin, dan role
+
+- Tambah Proyek (Kelola Proyek, superadmin semua proyek) sekaligus membuat akun admin pertama:
+  nama, username, password (email opsional). Akunnya memakai role `admin` bawaan dan terhubung ke
+  proyek itu saja.
+- Role bawaan (`proyek_id` kosong: `superadmin`, `admin`, `sekolah`, `kurir`) dipakai semua proyek
+  dan dipanggil kode lewat namanya. Hanya superadmin semua proyek yang boleh mengubah izinnya;
+  namanya tidak bisa diubah atau dihapus.
+- Role yang dibuat di dalam proyek (oleh admin proyek atau superadmin yang memilih proyek itu)
+  milik proyek itu: hanya terlihat, bisa dipilih untuk akun, dan bisa diubah di proyek itu. Nama
+  boleh sama dengan role proyek lain (unique `name + guard_name + proyek_id`), tetapi tidak boleh
+  memakai nama role bawaan atau `owner_penyedia_*`.
+- Admin proyek tidak bisa memberi role izin yang tidak ia miliki sendiri.
+- Role diberikan ke akun sebagai objek (`syncRoles([$role])`), bukan nama, karena nama bisa sama
+  di dua proyek. Aturannya di `App\Support\RoleProyek`.
+
+## PIN kurir per proyek
+
+- Kelola Proyek > PIN Kurir: PIN 6 angka khusus proyek (tersimpan terenkripsi, unik antar proyek,
+  tidak boleh sama dengan `APP_KURIR_PASSWORD`). Kosong = memakai PIN umum `APP_KURIR_PASSWORD`.
+- Saat kurir membuka QR, PIN yang diminta adalah PIN proyek surat jalan itu. Lolos PIN proyek A
+  tidak membuka surat jalan proyek B (`KurirPinGate`, penanda per proyek di session).
+- PIN yang diketik tanpa surat jalan tujuan menentukan proyeknya sendiri; daftar "Pilih Surat
+  Jalan" hanya berisi surat jalan proyek yang PIN-nya sudah dimasukkan.
+
+## QR surat jalan (konfirmasi pengiriman kurir)
+
+- Isi QR: `APP_URL/pengiriman/{id}/edit?p={id proyek}` (`SuratJalanCustomer::urlQrPengiriman()`).
+  `{id}` adalah primary key satu tabel untuk semua proyek, jadi QR tidak pernah sama antar proyek,
+  walaupun nomor surat jalannya sama (nomor unik per proyek).
+- Kurir membuka QR tanpa login. Middleware `kurir.proyek` mengambil proyek dari surat jalan itu
+  dan memakainya untuk seluruh request (`ProyekAktif::tetapkanUntukRequest`). Query, surat jalan
+  gabungan, dan nama aplikasi di halaman kurir mengikuti proyek surat jalan itu.
+- `?p=` harus sama dengan proyek surat jalan `{id}`. Bila tidak, form tidak dibuka. QR lama tanpa
+  `?p=` tetap berlaku.
+- Akun yang login milik proyek lain ditolak dengan pesan jelas. Superadmin global boleh membuka
+  QR proyek mana pun tanpa memilih proyek.
+- QR yang dicetak server lama (sebelum digabung) berisi id dari database lamanya. Proyek pertama
+  (database yang dijadikan gabungan) id-nya tetap, jadi QR lamanya tetap benar. Proyek yang
+  diimpor dengan `proyek:impor` mendapat id baru. Jangan arahkan domain lamanya ke server gabungan
+  sebelum ada penerjemah id lama (tabel `id_lama`), karena QR lamanya bisa membuka surat jalan lain.
+
 ## Pembaruan server
 
 ```sh

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Proyek;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
@@ -15,10 +16,15 @@ use Illuminate\Validation\Rules\Unique;
  * - Superadmin global (users.proyek_id kosong + role superadmin): proyek yang dipilih
  *   di navbar dan disimpan di sesi. Kosong berarti mode "Semua Proyek".
  * - Tanpa login (artisan, queue, seeder): tidak ada proyek, kecuali dipaksa lewat pakai().
+ * - Halaman kurir hasil scan QR surat jalan: proyek surat jalan itu, untuk satu request
+ *   saja (tetapkanUntukRequest, dipasang middleware ProyekSuratJalanKurir).
  */
 class ProyekAktif
 {
     public const SESSION_KEY = 'proyek_aktif_id';
+
+    /** Atribut request berisi proyek yang berlaku khusus untuk request itu. */
+    public const ATRIBUT_REQUEST = 'proyek_aktif_request';
 
     /** Proyek yang dipaksa lewat pakai(); dipakai untuk artisan, seeder, dan tes. */
     private static ?int $dipaksa = null;
@@ -29,6 +35,10 @@ class ProyekAktif
     {
         if (static::$adaPaksaan) {
             return static::$dipaksa;
+        }
+
+        if ($dariRequest = static::dariRequest()) {
+            return $dariRequest;
         }
 
         $user = static::user();
@@ -199,6 +209,27 @@ class ProyekAktif
         } else {
             session()->forget(static::SESSION_KEY);
         }
+    }
+
+    /**
+     * Pakai proyek tertentu sampai request ini selesai, tanpa menyentuh sesi. Dipakai halaman
+     * kurir: kurir tidak login, jadi proyeknya diambil dari surat jalan yang di-scan. Dengan
+     * begitu query, data gabungan, dan identitas (nama aplikasi) mengikuti proyek surat jalan.
+     */
+    public static function tetapkanUntukRequest(Request $request, int $proyekId): void
+    {
+        $request->attributes->set(static::ATRIBUT_REQUEST, $proyekId);
+    }
+
+    private static function dariRequest(): ?int
+    {
+        try {
+            $id = app()->bound('request') ? app('request')->attributes->get(static::ATRIBUT_REQUEST) : null;
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $id ? (int) $id : null;
     }
 
     /**

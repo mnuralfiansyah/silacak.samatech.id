@@ -58,6 +58,29 @@ class SuratJalanCustomer extends Model implements Auditable
 
     ];
 
+    /**
+     * Isi QR surat jalan: alamat form pengiriman kurir.
+     *
+     * - id surat jalan adalah primary key satu tabel untuk semua proyek, jadi tidak pernah sama
+     *   antar proyek.
+     * - ?p= mencantumkan id proyek (bukan kode, karena kode proyek bisa diubah). Saat QR dibuka,
+     *   middleware kurir.proyek memastikan proyek surat jalan {id} masih sama; bila tidak, form
+     *   tidak dibuka, sehingga QR tidak pernah mengisi surat jalan proyek lain.
+     * - Host dari APP_URL, bukan dari request, supaya tetap benar walau PDF dibuka admin dari
+     *   alamat lain (misalnya 127.0.0.1).
+     */
+    public function urlQrPengiriman(): string
+    {
+        return static::urlQrUntuk($this->getKey(), $this->proyek_id);
+    }
+
+    /** Versi statis untuk view cetak, yang hanya butuh id dan proyek_id dari $sj. */
+    public static function urlQrUntuk(int|string|null $id, int|string|null $proyekId): string
+    {
+        return rtrim((string) config('app.url'), '/') . '/pengiriman/' . $id . '/edit'
+            . ($proyekId ? '?p=' . (int) $proyekId : '');
+    }
+
     protected $casts = [
         'deleted_at' => 'datetime',
         'tanggal' => 'date',

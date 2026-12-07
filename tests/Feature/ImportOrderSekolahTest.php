@@ -342,6 +342,51 @@ class ImportOrderSekolahTest extends TestCase
         $this->assertSame(['Nama Sekolah', 'SD NEGERI GAMMA 3'], array_column($buku->getSheetByName('Referensi Sekolah')->toArray(null, false, false, false), 0));
     }
 
+    public function test_ukuran_siswa_hasil_import_bisa_diubah_dan_qty_barang_ikut_menyesuaikan(): void
+    {
+        $admin = $this->admin(izin: ['view.customer_orders', 'create.customer_orders', 'edit.customer_orders']);
+        $hasil = $this->pratinjau($admin, $this->file(self::JUDUL, [
+            [1, 'SD NEGERI ALFA 1', 'AHMAD', 'L', '7', '7', null, '30', 1, 1],
+            [2, 'SD NEGERI ALFA 1', 'CITRA', 'P', '7', null, '7', '30', null, 1],
+        ]));
+        $this->simpan($admin, $hasil)->assertRedirect(route('customer_orders.index'));
+        $alfa = CustomerOrder::where('customer_id', $this->alfa->id)->sole();
+        $this->assertSame(['ATK-01' => 1, 'BJU-07' => 2, 'CLN-07' => 1, 'ROK-07' => 1, 'SPT-30' => 2, 'TAS-01' => 2], $this->qty($alfa));
+
+        $pivot = fn (string $nama) => CustomerOrderSiswa::query()->where('customer_order_id', $alfa->id)
+            ->whereHas('siswa', fn ($q) => $q->where('nama', $nama))->sole();
+        $ahmad = $pivot('AHMAD');
+        $citra = $pivot('CITRA');
+
+        $this->actingAs($admin)->get(route('customer_orders.show', $alfa->id))->assertSee(route('customer_orders.ukuran_siswa.edit', $alfa->id));
+        $this->actingAs($admin)->get(route('customer_orders.ukuran_siswa.edit', $alfa->id))
+            ->assertOk()->assertSee('CITRA')->assertSee('name="ukuran[' . $citra->id . '][baju]"', false);
+
+        // Ukuran yang tidak ada di master: ditolak, tidak ada yang berubah.
+        $this->actingAs($admin)->put(route('customer_orders.ukuran_siswa.update', $alfa->id), [
+            'ukuran' => [$citra->id => ['baju' => '8'], $ahmad->id => ['sepatu' => '99']],
+        ])->assertSessionHas('error');
+        $this->assertSame('7', $citra->fresh()->ukuran_baju);
+
+        // CITRA baju 7 -> 8 (barang baru di order), AHMAD tidak jadi pesan celana (baris jadi 0, dihapus).
+        $this->actingAs($admin)->put(route('customer_orders.ukuran_siswa.update', $alfa->id), [
+            'ukuran' => [$citra->id => ['baju' => '8', 'rok' => '7', 'sepatu' => '30'], $ahmad->id => ['baju' => '7', 'celana' => '']],
+        ])->assertRedirect(route('customer_orders.show', $alfa->id))->assertSessionHas('success');
+
+        $this->assertSame('8', $citra->fresh()->ukuran_baju);
+        $this->assertNull($ahmad->fresh()->ukuran_celana);
+        $this->assertSame(['ATK-01' => 1, 'BJU-07' => 1, 'BJU-08' => 1, 'ROK-07' => 1, 'SPT-30' => 2, 'TAS-01' => 2], $this->qty($alfa->fresh()));
+        $this->assertSame(8, (int) $alfa->fresh()->jumlah_qty);
+        $this->assertSame('pcs', CustomerOrderBarang::where('customer_order_id', $alfa->id)->where('barang_id', $this->barang['BJU-08']->id)->value('satuan'));
+
+        // Order yang sudah diverifikasi tidak bisa diubah.
+        $alfa->forceFill(['is_verified' => true])->save();
+        $this->actingAs($admin)->get(route('customer_orders.ukuran_siswa.edit', $alfa->id))->assertRedirect(route('customer_orders.show', $alfa->id));
+        $this->actingAs($admin)->put(route('customer_orders.ukuran_siswa.update', $alfa->id), ['ukuran' => [$citra->id => ['baju' => '7']]])
+            ->assertSessionHas('error');
+        $this->assertSame('8', $citra->fresh()->ukuran_baju);
+    }
+
     public function test_tanpa_izin_tambah_order_tidak_bisa_import(): void
     {
         $user = $this->admin(izin: ['view.customer_orders']);
