@@ -173,6 +173,20 @@ class ProyekAktif
             && ($user->hasRole('superadmin') || $user->hasRole('Super Admin'));
     }
 
+    /**
+     * Akun yang tidak boleh login: bukan superadmin dan tidak terhubung ke proyek, selama ada
+     * lebih dari satu proyek. Tanpa proyek, akun seperti ini melihat data semua proyek dan data
+     * yang dibuatnya tersimpan tanpa proyek.
+     */
+    public static function akunDitolak(?User $user): bool
+    {
+        if ($user === null || $user->proyek_id) {
+            return false;
+        }
+
+        return ! static::isSuperadminGlobal($user) && static::perluSaring();
+    }
+
     /** Superadmin global memilih proyek (null = Semua Proyek). */
     public static function pilih(?int $proyekId): void
     {

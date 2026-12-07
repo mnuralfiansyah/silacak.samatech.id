@@ -22,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'superadmin.global' => \App\Http\Middleware\HanyaSuperadminGlobal::class,
         ]);
 
+        // Akun non-superadmin tanpa proyek dikeluarkan: tanpa proyek ia melihat data semua
+        // proyek dan data barunya tersimpan tanpa proyek.
+        $middleware->appendToGroup('web', \App\Http\Middleware\TolakAkunTanpaProyek::class);
+
         // Superadmin di mode Semua Proyek wajib memilih proyek sebelum membuka data proyek.
         $middleware->appendToGroup('web', \App\Http\Middleware\PastikanProyekDipilih::class);
 

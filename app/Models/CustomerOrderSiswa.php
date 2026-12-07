@@ -18,10 +18,31 @@ class CustomerOrderSiswa extends Model implements Auditable
     protected $fillable = [
         'customer_order_id',
         'siswa_id',
+        'sekolah_id',
+        'ukuran_baju',
+        'keterangan_baju',
+        'ukuran_celana',
+        'keterangan_celana',
+        'model_rok_celana',
+        'ukuran_rok',
+        'keterangan_rok',
+        'ukuran_sepatu',
+        'is_sabuk',
+        'is_jilbab',
+        'is_topi',
+        'is_kaos_kaki',
+        'is_dasi',
+        'is_tas',
     ];
 
     protected $casts = [
         'deleted_at' => 'datetime',
+        'is_sabuk' => 'boolean',
+        'is_jilbab' => 'boolean',
+        'is_topi' => 'boolean',
+        'is_kaos_kaki' => 'boolean',
+        'is_dasi' => 'boolean',
+        'is_tas' => 'boolean',
     ];
 
     public function generateTags(): array

@@ -66,6 +66,9 @@
               </a>
             @endcan
             @can('create.customer_orders')
+              <a href="{{ route('customer_orders.import') }}" class="btn btn-warning btn-sm mr-2">
+                <i class="fas fa-file-upload"></i> Import Excel
+              </a>
               <a href="{{ route('customer_orders.create') }}" class="btn btn-primary btn-sm">
                 <i class="fas fa-plus"></i> Tambah Order
               </a>

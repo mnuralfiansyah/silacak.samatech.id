@@ -7,6 +7,7 @@ use App\Helpers\MenuHelper;
 use App\Models\Customer;
 use App\Models\User;
 use App\Exports\GenericModelExport;
+use App\Support\ProyekAktif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -16,8 +17,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class UserController extends Controller
 {
-
-
+    public const PESAN_PILIH_PROYEK = 'Akun selain superadmin wajib terhubung ke proyek (tanpa proyek tidak bisa login). '
+        . 'Anda sedang di mode Semua Proyek: pilih proyeknya dulu di navbar, lalu buat akunnya.';
 
     public function __construct()
     {
@@ -225,6 +226,13 @@ class UserController extends Controller
                 return redirect()->back()->withInput()->with('error', 'Anda tidak berwenang memilih role Super Admin.');
             }
 
+            // Selain superadmin, akun wajib punya proyek (tanpa proyek tidak bisa login). Akun baru
+            // otomatis milik proyek aktif; di mode Semua Proyek belum ada proyek yang dipilih.
+            if (! in_array($role->name, ['superadmin', 'Super Admin'], true) && ! ProyekAktif::id() && ProyekAktif::perluSaring()) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', self::PESAN_PILIH_PROYEK);
+            }
+
             // Buat user
             $user = User::create([
                 'name'     => trim($request->name),
@@ -394,6 +402,12 @@ class UserController extends Controller
             if (!$authIsSuperadmin && in_array($role->name, ['superadmin','Super Admin'])) {
                 DB::rollBack();
                 return redirect()->back()->withInput()->with('error', 'Anda tidak berwenang memilih role Super Admin.');
+            }
+
+            if (! $user->proyek_id && ! in_array($role->name, ['superadmin', 'Super Admin'], true) && ProyekAktif::perluSaring()) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', 'Akun ini tidak terhubung ke proyek mana pun, jadi hanya boleh berole superadmin '
+                    . '(selain superadmin, akun tanpa proyek tidak bisa login). Untuk akun proyek, buat akun baru dari dalam proyeknya.');
             }
 
             $payload['penyedia_id'] = $penyediaId;

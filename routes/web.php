@@ -22,6 +22,7 @@ use App\Http\Controllers\Inbound\ReceivingBarangController;
 use App\Http\Controllers\Inbound\InboundSummaryController;
 use App\Http\Controllers\Outbound\BastController;
 use App\Http\Controllers\Outbound\CustomerOrderController;
+use App\Http\Controllers\Outbound\ImportOrderSekolahController;
 use App\Http\Controllers\Outbound\VerifikasiSekolahController;
 use App\Http\Controllers\Outbound\PickingPackingController;
 use App\Http\Controllers\Outbound\SuratJalanCustomerController;
@@ -199,6 +200,19 @@ Route::prefix('outbound')->middleware(['auth'])->group(function () {
     Route::get('customer_orders/export', [CustomerOrderController::class, 'export'])
         ->name('customer_orders.export')
         ->middleware('permission:view.customer_orders');
+    // Import Order Sekolah: didaftarkan sebelum Route::resource supaya "import" tidak dianggap {id}.
+    Route::middleware('permission:create.customer_orders')->group(function () {
+        Route::get('customer_orders/import', [ImportOrderSekolahController::class, 'form'])
+            ->name('customer_orders.import');
+        Route::get('customer_orders/import/template', [ImportOrderSekolahController::class, 'template'])
+            ->name('customer_orders.import.template');
+        Route::post('customer_orders/import/pratinjau', [ImportOrderSekolahController::class, 'pratinjau'])
+            ->name('customer_orders.import.pratinjau');
+        Route::post('customer_orders/import/simpan', [ImportOrderSekolahController::class, 'simpan'])
+            ->name('customer_orders.import.simpan');
+        Route::post('customer_orders/import/batal', [ImportOrderSekolahController::class, 'batal'])
+            ->name('customer_orders.import.batal');
+    });
     Route::resource('customer_orders', CustomerOrderController::class)
         ->middleware('permission:view.customer_orders,create.customer_orders,edit.customer_orders,delete.customer_orders');
     Route::post('customer_orders/{id}/verify', [CustomerOrderController::class, 'verify'])

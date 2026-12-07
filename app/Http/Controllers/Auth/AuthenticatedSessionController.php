@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\TolakAkunTanpaProyek;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Support\ProyekAktif;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -57,6 +59,14 @@ class AuthenticatedSessionController extends Controller
             $login_type => $credentials['email'],
             'password' => $credentials['password'],
         ], $request->boolean('remember'))) {
+            // Selain superadmin, akun tanpa proyek ditolak sejak login (lihat ProyekAktif::akunDitolak).
+            if (ProyekAktif::akunDitolak($request->user())) {
+                Auth::guard('web')->logout();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors(['email' => TolakAkunTanpaProyek::PESAN])->onlyInput('email');
+            }
+
             $request->session()->regenerate();
 
             if ($request->user()->isSchoolUser()) {

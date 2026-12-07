@@ -41,6 +41,13 @@
                             @csrf
 
                             <div class="card-body">
+                                @if (\App\Support\ProyekAktif::modeSemuaProyek() && \App\Support\ProyekAktif::perluSaring())
+                                    <div class="alert alert-warning">
+                                        <i class="fas fa-exclamation-triangle"></i>
+                                        Anda di mode <strong>Semua Proyek</strong>: di sini hanya bisa membuat akun <strong>superadmin</strong>.
+                                        Akun lain wajib milik satu proyek (tanpa proyek tidak bisa login), jadi pilih proyeknya dulu di navbar.
+                                    </div>
+                                @endif
                                 {{-- Penyedia --}}
                                 @if(!empty($authIsSuperadmin))
                                     <div class="form-group">
