@@ -171,6 +171,10 @@
                                             </td>
                                             <td>
                                                 <strong>{{ $barang->nama_barang }}</strong>
+                                                @php($namaKategori = $barang->kategori_barang_id ? $kategoriBarangs->firstWhere('id', $barang->kategori_barang_id)?->nama_kategori_barang : null)
+                                                <div class="small {{ $namaKategori ? 'text-muted' : 'text-warning' }}">
+                                                    <i class="fas fa-tags"></i> {{ $namaKategori ?? 'Tanpa kategori' }}
+                                                </div>
                                             </td>
                                             <td class="text-right">
                                                 {{ number_format((int) ($barang->stok_ready ?? 0), 0, ',', '.') }}

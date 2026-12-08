@@ -41,6 +41,7 @@ class Proyek extends Model implements Auditable
         'tagline',
         'logo_path',
         'warna',
+        'tema_sidebar',
         'nama_perusahaan',
         'alamat',
         'telepon',

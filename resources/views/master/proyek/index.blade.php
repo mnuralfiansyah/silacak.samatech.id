@@ -78,6 +78,12 @@
                                                 <i class="fas fa-circle mr-1" style="font-size:.6rem;vertical-align:middle;color:{{ $proyek->warna ?: '#3d9970' }}"></i>
                                             @endif
                                             {{ $proyek->nama_aplikasi }}
+                                            @if ($tema = \App\Support\TemaSidebar::warna($proyek->tema_sidebar))
+                                                <span class="badge ml-1" style="background:{{ $tema['latar'] }};color:{{ $tema['teks'] }};border:1px solid {{ $tema['aksen'] }}"
+                                                    title="Tema sidebar">{{ $tema['nama'] }}</span>
+                                            @else
+                                                <span class="badge badge-light border ml-1" title="Tema sidebar">Tema bawaan</span>
+                                            @endif
                                         </td>
                                         <td>{{ $proyek->nama_perusahaan }}</td>
                                         <td style="white-space:nowrap">

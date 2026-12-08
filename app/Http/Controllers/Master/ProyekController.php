@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Support\KurirPinGate;
 use App\Support\ProyekAktif;
+use App\Support\TemaSidebar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -143,7 +144,7 @@ class ProyekController extends Controller
 
     private function validasi(Request $request, ?Proyek $proyek = null): array
     {
-        foreach (['tanggal_selesai', 'tagline', 'alamat', 'telepon', 'penandatangan_nama', 'penandatangan_jabatan', 'nomor_kontrak', 'warna'] as $field) {
+        foreach (['tanggal_selesai', 'tagline', 'alamat', 'telepon', 'penandatangan_nama', 'penandatangan_jabatan', 'nomor_kontrak', 'warna', 'tema_sidebar'] as $field) {
             if ($request->input($field) === '') {
                 $request->merge([$field => null]);
             }
@@ -159,6 +160,7 @@ class ProyekController extends Controller
 
         return $request->validate($akunAdmin + [
             'pin_kurir' => ['nullable', 'digits:6', $this->aturanPinKurir($proyek)],
+            'tema_sidebar' => ['nullable', Rule::in(array_keys(TemaSidebar::TEMA))],
             'hapus_pin_kurir' => 'nullable|boolean',
             'kode' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_\-]+$/', Rule::unique('proyeks', 'kode')->ignore($proyek?->id)],
             'nama_aplikasi' => 'required|string|max:255',
@@ -200,6 +202,7 @@ class ProyekController extends Controller
             'admin_password.min' => 'Password admin minimal 8 karakter',
             'admin_password.confirmed' => 'Konfirmasi password admin tidak sama',
             'pin_kurir.digits' => 'PIN kurir harus 6 angka',
+            'tema_sidebar.in' => 'Tema sidebar tidak dikenal',
         ]);
     }
 

@@ -27,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use App\Exports\BarangTemplateExport;
 use App\Exports\GenericModelExport;
 use App\Imports\BarangsImport;
@@ -96,7 +97,39 @@ class BarangController extends Controller
     public function create()
     {
         $satuan = SatuanBarang::pilihan();
-        return view('master.barang.create', compact('satuan'));
+        $kategoriBarangs = $this->pilihanKategori();
+        return view('master.barang.create', compact('satuan', 'kategoriBarangs'));
+    }
+
+    /** Kategori barang yang boleh dipilih: proyek aktif (global scope) dan penyedia user, sama seperti filter di daftar barang. */
+    private function kategoriTerlihat()
+    {
+        return $this->applyPenyediaScope(KategoriBarang::query(), Auth::user());
+    }
+
+    private function pilihanKategori()
+    {
+        return $this->kategoriTerlihat()->orderBy('nama_kategori_barang')->get(['id', 'nama_kategori_barang']);
+    }
+
+    /** Kategori dan gender barang: opsional; kategori harus milik proyek yang sedang dibuka. */
+    private function aturanKategoriGender(): array
+    {
+        return [
+            'kategori_barang_id' => ['nullable', 'integer', function ($attribute, $value, $fail) {
+                if (! $this->kategoriTerlihat()->whereKey($value)->exists()) {
+                    $fail('Kategori barang tidak ditemukan di proyek ini.');
+                }
+            }],
+            // pria/wanita; nilai lama lain (bila ada) tetap boleh disimpan apa adanya.
+            'gender' => ['nullable', 'string', 'max:20'],
+        ];
+    }
+
+    private function isiKategoriGender(Barang $barang, Request $request): void
+    {
+        $barang->kategori_barang_id = $request->filled('kategori_barang_id') ? (int) $request->input('kategori_barang_id') : null;
+        $barang->gender = $request->filled('gender') ? $request->input('gender') : null;
     }
 
     /**
@@ -152,6 +185,7 @@ class BarangController extends Controller
             'nama_barang'    => ['required', 'string', 'max:255'],
             'deskripsi'      => ['nullable', 'string'],
             'satuan'         => ['nullable', 'string', 'max:255', SatuanBarang::aturan()],
+            ...$this->aturanKategoriGender(),
             'has_varian'     => ['nullable', 'boolean'],
             // Spesifikasi + Foto
             'spesifikasi'                => ['nullable', 'array'],
@@ -278,6 +312,7 @@ class BarangController extends Controller
             $barang->nama_barang    = $request->string('nama_barang');
             $barang->deskripsi      = $request->input('deskripsi');
             $barang->satuan         = $request->input('satuan');
+            $this->isiKategoriGender($barang, $request);
             // Set harga hanya jika user memiliki permission harga.barangs
             if ($request->user() && $request->user()->can('harga.barangs')) {
                 $hargaInput = $request->input('harga');
@@ -495,7 +530,9 @@ class BarangController extends Controller
                 $satuan = $satuan->push($barang->satuan)->unique()->values();
             }
 
-            return view('master.barang.edit', compact('barang', 'satuan'));
+            $kategoriBarangs = $this->pilihanKategori();
+
+            return view('master.barang.edit', compact('barang', 'satuan', 'kategoriBarangs'));
         } catch (\Exception $e) {
             return redirect()->route('barangs.index')
                 ->with('error', 'Barang tidak ditemukan');
@@ -558,6 +595,7 @@ class BarangController extends Controller
             'nama_barang'    => ['required', 'string', 'max:255'],
             'deskripsi'      => ['nullable', 'string'],
             'satuan'         => ['nullable', 'string', 'max:255', SatuanBarang::aturan()],
+            ...$this->aturanKategoriGender(),
             'has_varian'     => ['nullable', 'boolean'],
             'removed_varian_ids' => ['nullable', 'array'],
             'removed_varian_ids.*' => ['integer'],
@@ -704,6 +742,7 @@ class BarangController extends Controller
             $barang->nama_barang    = $request->string('nama_barang');
             $barang->deskripsi      = $request->input('deskripsi');
             $barang->satuan         = $request->input('satuan');
+            $this->isiKategoriGender($barang, $request);
             // Update harga hanya jika user memiliki permission harga.barangs
             if ($request->user() && $request->user()->can('harga.barangs')) {
                 $hargaInput = $request->input('harga');

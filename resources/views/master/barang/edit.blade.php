@@ -73,6 +73,8 @@
                                     </div>
                                 </div>
 
+                                @include('master.barang._kategori_gender', ['barang' => $barang])
+
                                 @can('harga.barangs')
                                 <div class="row">
                                     <div class="col-md-6">

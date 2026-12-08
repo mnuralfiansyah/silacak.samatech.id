@@ -138,6 +138,8 @@
                                         @endcan
                                     </div>
 
+                                    @include('master.barang._kategori_gender')
+
                                     <!-- Deskripsi -->
                                     <div class="form-group">
                                         <label for="deskripsi"><i class="fas fa-align-left text-warning"></i>

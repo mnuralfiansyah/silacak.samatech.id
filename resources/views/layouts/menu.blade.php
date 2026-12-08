@@ -2,10 +2,16 @@
 use App\Helpers\MenuHelper;
 $menuItems = MenuHelper::getMenuStructure();
 $appName = \App\Models\Setting::appName();
-$logoProyek = \App\Support\ProyekAktif::proyekIdentitas()?->logoUrl();
+$proyekSidebar = \App\Support\ProyekAktif::proyekIdentitas();
+$logoProyek = $proyekSidebar?->logoUrl();
+// Tema sidebar proyek (Kelola Proyek). Kosong / mode Semua Proyek: tampilan bawaan.
+$temaSidebar = $proyekSidebar?->tema_sidebar;
 @endphp
 
-<aside class="main-sidebar sidebar-light-olive elevation-4">
+@if ($cssTema = \App\Support\TemaSidebar::css($temaSidebar))
+    <style>{!! $cssTema !!}</style>
+@endif
+<aside class="main-sidebar {{ \App\Support\TemaSidebar::kelas($temaSidebar) }} elevation-4">
     <!-- Brand Logo -->
     <a href="{{ route('dashboard') }}" class="brand-link">
         <img src="{{ $logoProyek ?: \URL::to('/') . '/logo_samaraya.png' }}" alt="Logo"

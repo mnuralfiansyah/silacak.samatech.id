@@ -38,6 +38,16 @@ memakai satu kode, satu database, dan satu domain. Basis kode diambil dari `inte
 - Role diberikan ke akun sebagai objek (`syncRoles([$role])`), bukan nama, karena nama bisa sama
   di dua proyek. Aturannya di `App\Support\RoleProyek`.
 
+## Tema sidebar per proyek
+
+- Kelola Proyek > Tema Sidebar: 67 tema (35 latar gelap, 32 latar terang) di `App\Support\TemaSidebar`,
+  dengan pratinjau langsung (panel contoh dan menu samping halaman itu). Kunci tema yang sudah dipakai
+  proyek jangan diubah atau dihapus.
+  Kosong = tampilan bawaan (`sidebar-light-olive`); proyek lama tetap bawaan sampai superadmin memilih.
+- Sidebar mengikuti proyek yang sedang dibuka; superadmin di mode Semua Proyek melihat tampilan bawaan.
+- Kontras teks dijaga tes `TemaSidebarTest`: teks biasa, hover, menu aktif, dan submenu aktif minimal
+  4.5:1 (WCAG). Tema baru yang tidak lolos membuat tes gagal.
+
 ## PIN kurir per proyek
 
 - Kelola Proyek > PIN Kurir: PIN 6 angka khusus proyek (tersimpan terenkripsi, unik antar proyek,
