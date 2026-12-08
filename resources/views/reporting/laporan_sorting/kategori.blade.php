@@ -6,6 +6,27 @@
 
 @push('css')
     @include('reporting.laporan_sorting.partials.gaya')
+    @php
+        // Warna kelompok kategori sendiri (proyek selain seragam), bergiliran; Tanpa Kategori abu-abu.
+        // Urutan isi: warna kartu 1 dan 2, lalu latar, garis, dan teks baris kelompok di tabel.
+        $paletKelompok = [
+            ['#d97706', '#92400e', '#fff6e5', '#f5dba8', '#7a4100'],
+            ['#1f9d55', '#146c3a', '#eaf7ef', '#bfe5cc', '#14532d'],
+            ['#e0457b', '#a3204f', '#fdeef3', '#f6c6d6', '#831843'],
+            ['#5b6ee1', '#3442a8', '#eef0fc', '#cdd3f5', '#2a347f'],
+            ['#a1683a', '#6d4122', '#f7efe7', '#e6cfb9', '#5a3418'],
+            ['#1fb6cd', '#0f7a8a', '#e8f6f8', '#bfe3e9', '#0b5560'],
+        ];
+        $warnaTanpaKategori = ['#8a94a6', '#566074', '#f1f3f6', '#d5dae2', '#3b4252'];
+        $warnaKelompok = [];
+        foreach ($daftarPaket as $kunciKelompok => $kelompokIni) {
+            if ($kelompokIni['sendiri']) {
+                $warnaKelompok[$kunciKelompok] = $kelompokIni['judul'] === \App\Support\KelompokBarang::TANPA_KATEGORI
+                    ? $warnaTanpaKategori
+                    : $paletKelompok[count($warnaKelompok) % count($paletKelompok)];
+            }
+        }
+    @endphp
     <style>
         /* Kartu paket memakai kartu status Dashboard, dengan warna per paket. */
         @include('reporting.customer_order_report.partials.status_card_styles')
@@ -13,6 +34,10 @@
         .warna-paket-tas { --warna-1: #1fb6cd; --warna-2: #0f7a8a; }
         .warna-paket-sepatu { --warna-1: #8b6cf6; --warna-2: #5130c0; }
         .warna-paket-alat_tulis { --warna-1: #64748b; --warna-2: #334155; }
+        @foreach ($warnaKelompok as $kunciKelompok => $w)
+        .warna-paket-{{ $kunciKelompok }} { --warna-1: {{ $w[0] }}; --warna-2: {{ $w[1] }}; }
+        .tabel-kategori tr.paket-{{ $kunciKelompok }} { --latar: {{ $w[2] }}; --garis: {{ $w[3] }}; --teks: {{ $w[4] }}; }
+        @endforeach
 
         .tabel-kategori { font-size: .9rem; }
         .tabel-kategori thead th { background: #f4f6f9; border-bottom-width: 2px; white-space: nowrap; vertical-align: middle; }
@@ -106,8 +131,9 @@
             {{-- Kartu paket seperti kartu Dashboard: angka besar = pcs sudah disortir, bawah = sisa dan persen.
                  Jumlah sekolah per status ada di baris paket pada tabel, dan di keterangan saat kursor diarahkan. --}}
             <div class="row kartu-ringkasan">
-                @foreach (\App\Services\LaporanSortingService::PAKET as $kunci => $judul)
+                @foreach ($daftarPaket as $kunci => $kelompokIni)
                     @php
+                        $judul = $kelompokIni['judul'];
                         $r = $paket[$kunci];
                         $dipesan = $r['order'] > 0;
                         $penjelasan = $dipesan
@@ -115,11 +141,11 @@
                             : "{$judul} tidak dipesan.";
                         $tag = $bolehSekolah ? 'a' : 'div';
                     @endphp
-                    <div class="col-6 col-md-3">
+                    <div class="{{ count($daftarPaket) >= 4 ? 'col-6 col-md-3' : 'col-12 col-sm-6 col-md-4' }}">
                         <{{ $tag }} @if ($bolehSekolah) href="{{ $urlSekolah('paket:' . $kunci) }}" @endif title="{{ $penjelasan }}{{ $bolehSekolah ? ' Klik untuk melihat sekolahnya.' : '' }}" class="kartu-status warna-paket-{{ $kunci }}" data-paket="{{ $kunci }}">
                             <span class="atas">
                                 <span class="angka">{{ $dipesan ? $angka($r['sudah']) : '–' }}</span>
-                                <span class="ikon"><i class="{{ \App\Services\LaporanSortingService::IKON[$kunci] }}"></i></span>
+                                <span class="ikon"><i class="{{ $kelompokIni['ikon'] }}"></i></span>
                             </span>
                             <span class="judul">{{ $judul }}</span>
                             <span class="jumlah-sekolah">{{ $dipesan ? 'disortir dari ' . $angka($r['order']) . ' pcs' : 'tidak dipesan' }}</span>
@@ -155,11 +181,18 @@
                                     <th class="text-center">Sekolah</th>
                                 </tr>
                             </thead>
-                            @foreach (\App\Services\LaporanSortingService::PAKET as $kunci => $judul)
-                                @php $r = $paket[$kunci]; @endphp
+                            @forelse ($daftarPaket as $kunci => $kelompokIni)
+                                @php
+                                    $judul = $kelompokIni['judul'];
+                                    $r = $paket[$kunci];
+                                    // Kelompok kategori sendiri berisi satu kategori bernama sama: baris kategorinya tidak diulang.
+                                    $isiKategori = $kelompokIni['sendiri'] && count($r['kategori']) === 1 && mb_strtolower((string) array_key_first($r['kategori'])) === mb_strtolower($judul)
+                                        ? []
+                                        : $r['kategori'];
+                                @endphp
                                 <tbody>
                                     <tr class="baris-paket paket-{{ $kunci }}" data-baris-paket="{{ $kunci }}">
-                                        <th class="pl-3 nama-paket"><i class="{{ \App\Services\LaporanSortingService::IKON[$kunci] }} mr-1"></i> {{ $judul }}</th>
+                                        <th class="pl-3 nama-paket"><i class="{{ $kelompokIni['ikon'] }} mr-1"></i> {{ $judul }}</th>
                                         <td class="angka" data-kolom="order">{{ $angka($r['order']) }}</td>
                                         <td class="angka" data-kolom="sudah">{{ $angka($r['sudah']) }}</td>
                                         <td class="angka {{ $r['sisa'] > 0 ? 'sisa-ada' : 'text-muted' }}" data-kolom="sisa">{{ $angka($r['sisa']) }}</td>
@@ -171,7 +204,7 @@
                                         </td>
                                         <td class="kolom-sekolah text-center">{!! $chips($r['sekolah'], 'paket:' . $kunci) !!}</td>
                                     </tr>
-                                    @foreach ($r['kategori'] as $nama => $k)
+                                    @foreach ($isiKategori as $nama => $k)
                                         <tr data-kategori="{{ $nama }}">
                                             <td class="nama">{{ $nama }}</td>
                                             <td class="angka" data-kolom="order">{{ $angka($k['order']) }}</td>
@@ -196,7 +229,11 @@
                                         </tr>
                                     @endforeach
                                 </tbody>
-                            @endforeach
+                            @empty
+                                <tbody>
+                                    <tr><td colspan="6" class="text-center text-muted py-4">Belum ada barang yang dipesan.</td></tr>
+                                </tbody>
+                            @endforelse
                             <tfoot>
                                 <tr>
                                     <td class="pl-3">Total</td>

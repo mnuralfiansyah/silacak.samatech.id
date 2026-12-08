@@ -12,7 +12,8 @@ use Illuminate\Http\Request;
 
 /**
  * Menu Laporan Sorting: progres sorting per kategori barang (dikelompokkan per paket
- * seperti BAST) dan per sekolah. Status verifikasi diabaikan; data terhapus tidak ikut.
+ * seperti BAST di proyek seragam, atau per kategori proyek itu sendiri) dan per sekolah.
+ * Status verifikasi diabaikan; data terhapus tidak ikut.
  */
 class LaporanSortingController extends Controller
 {
@@ -23,10 +24,13 @@ class LaporanSortingController extends Controller
     public function kategori(Request $request)
     {
         $kotaId = $this->kotaId($request);
-        $baris = $this->laporan->perSekolah($this->orders($request, $kotaId));
+        // Kelompok dari semua order proyek, jadi sama di setiap filter kota.
+        $kelompok = $this->laporan->kelompok($this->orders($request, 0));
+        $baris = $this->laporan->perSekolah($this->orders($request, $kotaId), $kelompok);
 
         return view('reporting.laporan_sorting.kategori', [
-            'paket' => $this->laporan->perKategori($baris),
+            'paket' => $this->laporan->perKategori($baris, $kelompok),
+            'daftarPaket' => $kelompok->daftar(),
             'total' => $this->laporan->total($baris),
             'jumlahSekolah' => $baris->count(),
             'kotas' => $this->kotas($request),
@@ -38,13 +42,14 @@ class LaporanSortingController extends Controller
     {
         $kotaId = $this->kotaId($request);
         $cari = is_string($request->query('search')) ? trim($request->query('search')) : '';
-        $pilihanKategori = $this->laporan->pilihanKategori($this->orders($request, 0));
-        $barang = $this->barang($request->query('barang'), $pilihanKategori);
+        $kelompok = $this->laporan->kelompok($this->orders($request, 0));
+        $pilihanKategori = $this->laporan->pilihanKategori($this->orders($request, 0), $kelompok);
+        $barang = $this->barang($request->query('barang'), $pilihanKategori, array_keys($kelompok->daftar()));
         $status = is_string($request->query('status')) && array_key_exists($request->query('status'), LaporanSortingService::STATUS)
             ? $request->query('status')
             : '';
 
-        $semua = $this->laporan->perSekolah($this->orders($request, $kotaId, $cari));
+        $semua = $this->laporan->perSekolah($this->orders($request, $kotaId, $cari), $kelompok);
         $jumlahStatus = array_fill_keys(array_keys(LaporanSortingService::STATUS), 0);
         foreach ($semua as $row) {
             $jumlahStatus[LaporanSortingService::statusBarang($row, $barang)]++;
@@ -57,6 +62,8 @@ class LaporanSortingController extends Controller
             'jumlahSekolah' => $semua->count(),
             'jumlahStatus' => $jumlahStatus,
             'pilihanKategori' => $pilihanKategori,
+            'daftarPaket' => $kelompok->daftar(),
+            'paketBast' => $kelompok->seragam(),
             'barang' => $barang,
             'status' => $status,
             'cari' => $cari,
@@ -93,13 +100,16 @@ class LaporanSortingController extends Controller
         return is_scalar($nilai) ? max((int) $nilai, 0) : 0;
     }
 
-    /** Pilihan barang yang dikenal: '' (semua), 'paket:kunci', atau 'kategori:Nama'. Selain itu diabaikan. */
-    private function barang(mixed $nilai, array $pilihanKategori): string
+    /**
+     * Pilihan barang yang dikenal: '' (semua), 'paket:kunci' (kelompok proyek ini), atau
+     * 'kategori:Nama'. Selain itu diabaikan.
+     */
+    private function barang(mixed $nilai, array $pilihanKategori, array $kunciPaket): string
     {
         if (! is_string($nilai)) {
             return '';
         }
-        if (str_starts_with($nilai, 'paket:') && array_key_exists(substr($nilai, 6), LaporanSortingService::PAKET)) {
+        if (str_starts_with($nilai, 'paket:') && in_array(substr($nilai, 6), $kunciPaket, true)) {
             return $nilai;
         }
         if (str_starts_with($nilai, 'kategori:') && in_array(substr($nilai, 9), array_merge(...array_values($pilihanKategori) ?: [[]]), true)) {

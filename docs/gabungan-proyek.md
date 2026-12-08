@@ -48,6 +48,21 @@ memakai satu kode, satu database, dan satu domain. Basis kode diambil dari `inte
 - Kontras teks dijaga tes `TemaSidebarTest`: teks biasa, hover, menu aktif, dan submenu aktif minimal
   4.5:1 (WCAG). Tema baru yang tidak lolos membuat tes gagal.
 
+## Kelompok barang di laporan per proyek
+
+- Laporan Sorting (Kategori Barang dan Sekolah) dan Laporan Progres mengelompokkan barang menurut
+  kategori barang yang dipesan di proyek itu (`App\Support\KelompokBarang`). Kelompoknya diambil dari
+  semua order proyek, jadi tetap sama saat disaring per kota atau nama sekolah.
+- Proyek seragam sekolah (ada kategori pakaian: baju, celana, rok, topi, dasi, dll.): format tetap.
+  Laporan Sorting memakai Seragam & Atribut, Tas, Sepatu, dan Alat Tulis; Laporan Progres memakai Seragam,
+  Aksesoris, Tas, dan Sepatu. Kelompok yang belum dipesan tetap tampil. Kategori lain masuk Seragam &
+  Atribut (Sorting) atau Aksesoris (Progres).
+- Proyek lain (misalnya kubar, meja dan kursi): hanya kelompok yang dipesan. Kategori tas, sepatu, dan alat
+  tulis tetap masuk kelompoknya. Kategori lain menjadi kelompok sendiri dengan nama kategorinya, termasuk
+  "Tanpa Kategori" untuk barang tanpa kategori. Supaya rapi, isi kategori semua barang di Master Barang.
+- Kunci filter kelompok sendiri: `k_` + nama kategori, misalnya `?barang=paket:k_paket_meja_kursi` atau
+  `?warna[k_paket_meja_kursi]=kuning`.
+
 ## PIN kurir per proyek
 
 - Kelola Proyek > PIN Kurir: PIN 6 angka khusus proyek (tersimpan terenkripsi, unik antar proyek,

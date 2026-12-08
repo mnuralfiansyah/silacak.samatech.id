@@ -19,9 +19,10 @@ class LaporanProgresController extends Controller
     {
         $cari = is_string($request->query('search')) ? trim($request->query('search')) : '';
         $kotaId = $request->integer('kota_id');
-        $filterWarna = $laporan->bacaFilter($request->query('warna'));
 
         $orders = $this->applyPenyediaScope(CustomerOrder::query(), $request->user());
+        // Kolom kelompok dari semua order proyek, jadi sama di setiap filter.
+        $kelompok = $laporan->kelompok((clone $orders)->select('customer_orders.id'));
 
         // Pilihan kabupaten/kota hanya yang punya sekolah dengan order.
         $kotas = Kota::query()
@@ -36,12 +37,15 @@ class LaporanProgresController extends Controller
             ->when($kotaId > 0, fn ($query) => $query->whereHas('customer', fn ($customer) => $customer->where('kota_id', $kotaId)))
             ->pluck('id');
 
-        $semua = $laporan->rekap($orderIds);
+        $semua = $laporan->rekap($orderIds, $kelompok);
+        $daftarKelompok = $laporan->daftarKelompok($kelompok);
+        $filterWarna = $laporan->bacaFilter($request->query('warna'), $daftarKelompok);
 
         return view('reporting.laporan_progres.index', [
             'baris' => $laporan->saring($semua, $filterWarna),
             'jumlahSekolah' => $semua->count(),
-            'jumlahWarna' => $laporan->jumlahPerWarna($semua, $filterWarna),
+            'jumlahWarna' => $laporan->jumlahPerWarna($semua, $filterWarna, $daftarKelompok),
+            'daftarKelompok' => $daftarKelompok,
             'filterWarna' => $filterWarna,
             'kotas' => $kotas,
             'cari' => $cari,

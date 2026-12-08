@@ -2,13 +2,18 @@
 
 namespace App\Services;
 
+use App\Support\KelompokBarang;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Laporan Progres per sekolah: berapa qty yang dipesan (order), yang sudah disortir
  * (Sorting Barang / pengeluaran), dan yang sudah dibuatkan surat jalan customer,
- * dipisah per kelompok barang Seragam, Aksesoris, Tas, dan Sepatu, ditambah Total.
+ * dipisah per kelompok barang Seragam, Aksesoris, Tas, dan Sepatu, ditambah Total. Proyek
+ * selain seragam sekolah (misalnya meja dan kursi) hanya melihat kelompok kategorinya
+ * sendiri; aturannya di App\Support\KelompokBarang.
  *
  * Status verifikasi diabaikan: order, sorting, dan surat jalan yang belum diverifikasi
  * tetap dihitung. Yang tidak ikut hanya data yang sudah dihapus.
@@ -36,7 +41,7 @@ class LaporanProgresService
 
     public const TOTAL = 'total';
 
-    /** Kelompok kolom laporan, urut seperti di tabel. */
+    /** Kelompok kolom laporan proyek seragam sekolah, urut seperti di tabel. */
     public const KELOMPOK = [
         self::SERAGAM => 'Seragam',
         self::AKSESORIS => 'Aksesoris',
@@ -88,12 +93,40 @@ class LaporanProgresService
     private const ORDER_PER_PUTARAN = 500;
 
     /**
+     * Kelompok laporan dari kategori barang yang dipesan. Berikan semua order proyek (tanpa
+     * filter kota atau nama sekolah), supaya kolomnya sama di setiap filter.
+     *
+     * @param  Builder|QueryBuilder|iterable<int>  $orderIds
+     */
+    public function kelompok(Builder|QueryBuilder|iterable $orderIds): KelompokBarang
+    {
+        $tetap = [];
+        foreach (array_diff_key(self::KELOMPOK, [self::TOTAL => true]) as $kunci => $judul) {
+            $tetap[$kunci] = ['judul' => $judul, 'ikon' => ''];
+        }
+
+        return new KelompokBarang($tetap, self::KELOMPOK_KATEGORI, self::AKSESORIS, KelompokBarang::kategoriOrder($orderIds));
+    }
+
+    /**
+     * Kolom laporan: kelompok barang ditambah Total.
+     *
+     * @return array<string, string> kunci => judul
+     */
+    public function daftarKelompok(KelompokBarang $kelompok): array
+    {
+        return array_map(fn (array $data) => $data['judul'], $kelompok->daftar()) + [self::TOTAL => self::KELOMPOK[self::TOTAL]];
+    }
+
+    /**
      * Satu baris per sekolah, urut nama sekolah. Order sekolah yang sama dijumlahkan.
+     * Tanpa $kelompok, kelompok dihitung dari order-order ini.
      *
      * @return Collection<int, array{sekolah: string, kota: ?string, kelompok: array<string, array<string, mixed>>}>
      */
-    public function rekap(iterable $orderIds): Collection
+    public function rekap(iterable $orderIds, ?KelompokBarang $kelompok = null): Collection
     {
+        $kelompok ??= $this->kelompok($orderIds);
         $sekolah = [];
         $qty = [];
         $ids = collect($orderIds)->filter()->map(fn ($id) => (int) $id)->unique()->values();
@@ -126,12 +159,15 @@ class LaporanProgresService
         }
 
         $kelompokBarang = $this->kelompokBarang(
-            collect($qty)->flatten(1)->pluck('barang_id')->unique()->values()->all()
+            collect($qty)->flatten(1)->pluck('barang_id')->unique()->values()->all(),
+            $kelompok
         );
+        // Dibaca setelah semua barang dipetakan: kategori yang hanya ada di sorting ikut jadi kolom.
+        $daftar = $this->daftarKelompok($kelompok);
 
         return collect($sekolah)
             ->map(fn (array $data, string $kunciSekolah) => $data + [
-                'kelompok' => $this->ringkas($qty[$kunciSekolah] ?? [], $kelompokBarang),
+                'kelompok' => $this->ringkas($qty[$kunciSekolah] ?? [], $kelompokBarang, $daftar),
             ])
             ->sortBy(fn (array $row) => $this->kunciUrut($row['sekolah']), SORT_STRING)
             ->values();
@@ -141,16 +177,17 @@ class LaporanProgresService
      * Filter warna dari query string (warna[kelompok]=merah|kuning|putih). Kelompok atau
      * warna yang tidak dikenal diabaikan.
      *
+     * @param  array<string, string>|null  $daftar  kolom laporan (daftarKelompok); null = kelompok proyek seragam
      * @return array<string, string> kelompok => warna
      */
-    public function bacaFilter(mixed $input): array
+    public function bacaFilter(mixed $input, ?array $daftar = null): array
     {
         if (! is_array($input)) {
             return [];
         }
 
         return collect($input)
-            ->only(array_keys(self::KELOMPOK))
+            ->only(array_keys($daftar ?? self::KELOMPOK))
             ->filter(fn ($warna) => is_string($warna) && array_key_exists($warna, self::WARNA))
             ->all();
     }
@@ -181,12 +218,13 @@ class LaporanProgresService
      * dengan jumlah baris yang tampil bila tombol itu ditekan.
      *
      * @param  array<string, string>  $filter  kelompok => warna
+     * @param  array<string, string>|null  $daftar  kolom laporan (daftarKelompok); null = kelompok proyek seragam
      * @return array<string, array<string, int>> kelompok => ['semua' => n, 'merah' => n, ...]
      */
-    public function jumlahPerWarna(Collection $baris, array $filter): array
+    public function jumlahPerWarna(Collection $baris, array $filter, ?array $daftar = null): array
     {
         $hasil = [];
-        foreach (array_keys(self::KELOMPOK) as $kelompok) {
+        foreach (array_keys($daftar ?? self::KELOMPOK) as $kelompok) {
             $calon = $this->saring($baris, array_diff_key($filter, [$kelompok => true]));
             $hasil[$kelompok] = ['semua' => $calon->count()];
             foreach (array_keys(self::WARNA) as $warna) {
@@ -200,13 +238,13 @@ class LaporanProgresService
     /**
      * Angka dan warna tiap kelompok untuk satu sekolah, dari qty per barang dan ukurannya.
      */
-    private function ringkas(array $qtyBarang, array $kelompokBarang): array
+    private function ringkas(array $qtyBarang, array $kelompokBarang, array $daftar): array
     {
-        $hasil = array_map(fn () => ['order' => 0, 'sorting' => 0, 'sj' => 0, 'klop' => true], self::KELOMPOK);
+        $hasil = array_map(fn () => ['order' => 0, 'sorting' => 0, 'sj' => 0, 'klop' => true], $daftar);
 
         foreach ($qtyBarang as $barang) {
             $klop = $barang['order'] === $barang['sorting'] && $barang['sorting'] === $barang['sj'];
-            foreach ([$kelompokBarang[$barang['barang_id']] ?? self::AKSESORIS, self::TOTAL] as $kelompok) {
+            foreach ([$kelompokBarang[$barang['barang_id']], self::TOTAL] as $kelompok) {
                 $hasil[$kelompok]['order'] += $barang['order'];
                 $hasil[$kelompok]['sorting'] += $barang['sorting'];
                 $hasil[$kelompok]['sj'] += $barang['sj'];
@@ -351,21 +389,27 @@ class LaporanProgresService
     }
 
     /**
-     * Kelompok laporan untuk setiap barang, dari nama kategorinya.
+     * Kelompok laporan untuk setiap barang, dari nama kategorinya. Barang yang tidak ditemukan
+     * dianggap tanpa kategori.
      *
      * @return array<int, string> id barang => kelompok
      */
-    private function kelompokBarang(array $barangIds): array
+    private function kelompokBarang(array $barangIds, KelompokBarang $kelompok): array
     {
         if ($barangIds === []) {
             return [];
         }
 
-        return DB::table('barangs as b')
+        $kategori = DB::table('barangs as b')
             ->leftJoin('kategori_barangs as k', 'k.id', '=', 'b.kategori_barang_id')
             ->whereIn('b.id', $barangIds)
-            ->pluck('k.nama_kategori_barang', 'b.id')
-            ->map(fn ($nama) => self::KELOMPOK_KATEGORI[mb_strtolower(trim((string) $nama))] ?? self::AKSESORIS)
-            ->all();
+            ->pluck('k.nama_kategori_barang', 'b.id');
+
+        $hasil = [];
+        foreach ($barangIds as $id) {
+            $hasil[$id] = $kelompok->kunci($kategori->get($id));
+        }
+
+        return $hasil;
     }
 }

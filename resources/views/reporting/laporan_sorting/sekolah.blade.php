@@ -49,11 +49,11 @@
     $layanan = \App\Services\LaporanSortingService::class;
     $angka = fn ($nilai) => number_format((int) $nilai, 0, ',', '.');
     $teksPersen = fn (int $bagian, int $semua) => $layanan::teksPersen($bagian, $semua);
-    $paketList = $layanan::PAKET;
-    $ikon = $layanan::IKON;
+    // Kelompok proyek ini: paket BAST di proyek seragam, atau kategori proyek itu sendiri.
+    $paketList = array_map(fn (array $p) => $p['judul'], $daftarPaket);
     $kategoriPilih = str_starts_with($barang, 'kategori:') ? substr($barang, 9) : null;
     $paketPilih = str_starts_with($barang, 'paket:') ? substr($barang, 6) : null;
-    $labelBarang = $kategoriPilih ?? ($paketPilih !== null ? $paketList[$paketPilih] : 'semua barang');
+    $labelBarang = $kategoriPilih ?? ($paketPilih !== null ? ($paketList[$paketPilih] ?? $paketPilih) : 'semua barang');
     $urlStatus = fn (string $s) => route('laporan_sorting.sekolah', array_filter([
         'search' => $cari,
         'kota_id' => $kotaId ?: null,
@@ -75,7 +75,7 @@
             . '<div class="sel-ket">' . $ket . '</div>' . $lebih;
     };
     $kosongKategori = ['order' => 0, 'sorting' => 0, 'sudah' => 0, 'sisa' => 0, 'lebih' => 0, 'status' => $layanan::TIDAK];
-    $jumlahKolom = 8 + ($kategoriPilih !== null ? 1 : 0);
+    $jumlahKolom = 4 + count($paketList) + ($kategoriPilih !== null ? 1 : 0);
 @endphp
 <div class="content-wrapper">
     <div class="content-header">
@@ -117,13 +117,15 @@
                             <label class="mb-1 small" for="filter-barang">Barang</label>
                             <select name="barang" id="filter-barang" class="form-control form-control-sm">
                                 <option value="">Semua barang</option>
-                                <optgroup label="Paket">
+                                <optgroup label="{{ $paketBast ? 'Paket' : 'Kelompok' }}">
                                     @foreach ($paketList as $kunci => $judul)
                                         <option value="paket:{{ $kunci }}" @selected($barang === 'paket:' . $kunci)>{{ $judul }}</option>
                                     @endforeach
                                 </optgroup>
                                 @foreach ($pilihanKategori as $kunci => $daftar)
-                                    <optgroup label="Kategori · {{ $paketList[$kunci] }}">
+                                    {{-- Kelompok kategori sendiri yang isinya hanya kategori itu sudah ada di atas. --}}
+                                    @continue(($daftarPaket[$kunci]['sendiri'] ?? false) && count($daftar) === 1 && mb_strtolower($daftar[0]) === mb_strtolower($paketList[$kunci] ?? ""))
+                                    <optgroup label="Kategori · {{ $paketList[$kunci] ?? $kunci }}">
                                         @foreach ($daftar as $nama)
                                             <option value="kategori:{{ $nama }}" @selected($barang === 'kategori:' . $nama)>{{ $nama }}</option>
                                         @endforeach
@@ -175,7 +177,7 @@
                                         <th class="kolom-pilih"><i class="fas fa-filter mr-1"></i>{{ $kategoriPilih }}</th>
                                     @endif
                                     @foreach ($paketList as $kunci => $judul)
-                                        <th class="{{ $paketPilih === $kunci ? 'kolom-pilih' : '' }}"><i class="{{ $ikon[$kunci] }} mr-1"></i>{{ $judul }}</th>
+                                        <th class="{{ $paketPilih === $kunci ? 'kolom-pilih' : '' }}"><i class="{{ $daftarPaket[$kunci]['ikon'] }} mr-1"></i>{{ $judul }}</th>
                                     @endforeach
                                     <th>Total</th>
                                 </tr>
@@ -194,7 +196,8 @@
                                             <td class="sel sel-{{ $k['status'] }} kolom-pilih" data-kolom="kategori">{!! $sel($k) !!}</td>
                                         @endif
                                         @foreach ($paketList as $kunci => $judul)
-                                            <td class="sel sel-{{ $row['paket'][$kunci]['status'] }} {{ $paketPilih === $kunci ? 'kolom-pilih' : '' }}" data-kolom="{{ $kunci }}">{!! $sel($row['paket'][$kunci]) !!}</td>
+                                            @php $p = $row['paket'][$kunci] ?? $kosongKategori; @endphp
+                                            <td class="sel sel-{{ $p['status'] }} {{ $paketPilih === $kunci ? 'kolom-pilih' : '' }}" data-kolom="{{ $kunci }}">{!! $sel($p) !!}</td>
                                         @endforeach
                                         <td class="kolom-total text-center" data-kolom="total">
                                             @if ($row['total']['order'] > 0)
@@ -216,7 +219,7 @@
                             </tbody>
                             @if ($baris->isNotEmpty())
                                 @php
-                                    $jumlahPaket = fn (string $kunci, string $kolom) => (int) $baris->sum(fn ($row) => $row['paket'][$kunci][$kolom]);
+                                    $jumlahPaket = fn (string $kunci, string $kolom) => (int) $baris->sum(fn ($row) => $row['paket'][$kunci][$kolom] ?? 0);
                                     $jumlahKategori = fn (string $kolom) => (int) $baris->sum(fn ($row) => $row['kategori'][$kategoriPilih][$kolom] ?? 0);
                                     $totalSudah = (int) $baris->sum('total.sudah');
                                     $totalOrder = (int) $baris->sum('total.order');

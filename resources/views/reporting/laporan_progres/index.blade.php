@@ -6,7 +6,7 @@
 
 @section('content')
 @php
-    $daftarKelompok = \App\Services\LaporanProgresService::KELOMPOK;
+    // $daftarKelompok dari controller: kelompok barang proyek ini ditambah Total.
     $daftarWarna = \App\Services\LaporanProgresService::WARNA;
     $angka = fn ($nilai) => number_format((int) $nilai, 0, ',', '.');
     // Tombol warna memilih warna itu, atau melepasnya bila sudah terpilih.
@@ -146,7 +146,7 @@
                                         </td>
                                         @foreach ($daftarKelompok as $kelompok => $judul)
                                             @php
-                                                $sel = $row['kelompok'][$kelompok];
+                                                $sel = $row['kelompok'][$kelompok] ?? ['order' => 0, 'sorting' => 0, 'sj' => 0, 'warna' => \App\Services\LaporanProgresService::PUTIH, 'tertukar' => false];
                                                 $kelas = 'angka sel-' . $sel['warna'] . ($kelompok === \App\Services\LaporanProgresService::TOTAL ? ' kolom-total' : '');
                                             @endphp
                                             <td class="{{ $kelas }}">{{ $angka($sel['order']) }}</td>
