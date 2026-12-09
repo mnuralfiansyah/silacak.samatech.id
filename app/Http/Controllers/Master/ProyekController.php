@@ -48,7 +48,27 @@ class ProyekController extends Controller
                 'tagline' => Setting::defaultValue(Setting::KEY_APP_TAGLINE),
                 'penandatangan_jabatan' => 'Direktur',
             ]),
+            'temaDipakai' => $this->temaDipakai(),
         ]);
+    }
+
+    /**
+     * Tema sidebar yang sudah dipakai proyek lain: tema => [kode proyek]. Ditandai di pemilih tema
+     * supaya warna menu samping antar proyek tidak kembar (tetap boleh dipilih).
+     *
+     * @return array<string, list<string>>
+     */
+    private function temaDipakai(?Proyek $kecuali = null): array
+    {
+        return Proyek::query()
+            ->whereNotNull('tema_sidebar')
+            ->when($kecuali?->exists, fn ($q) => $q->whereKeyNot($kecuali->id))
+            ->orderBy('kode')
+            ->get(['id', 'kode', 'tema_sidebar'])
+            ->groupBy('tema_sidebar')
+            ->map(fn ($daftar) => $daftar->pluck('kode')->all())
+            ->sortKeys()
+            ->all();
     }
 
     /**
@@ -100,7 +120,7 @@ class ProyekController extends Controller
 
     public function edit(Proyek $proyek)
     {
-        return view('master.proyek.form', compact('proyek'));
+        return view('master.proyek.form', ['proyek' => $proyek, 'temaDipakai' => $this->temaDipakai($proyek)]);
     }
 
     public function update(Request $request, Proyek $proyek)

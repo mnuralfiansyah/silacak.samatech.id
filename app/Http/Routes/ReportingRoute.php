@@ -20,6 +20,34 @@ class ReportingRoute
             Route::get('/reports/customer-orders/export', [CustomerOrderReportController::class, 'export'])
                 ->name('reports.customer_order.export')
                 ->middleware('permission:view.laporan_order_sekolah');
+            // Download semua: Excel 1 sekolah = 1 sheet, PDF 1 sekolah = 1 halaman.
+            Route::get('/reports/customer-orders/download/excel', [CustomerOrderReportController::class, 'downloadExcel'])
+                ->name('reports.customer_order.download_excel')
+                ->middleware('permission:view.laporan_order_sekolah');
+            Route::get('/reports/customer-orders/download/pdf', [CustomerOrderReportController::class, 'downloadPdf'])
+                ->name('reports.customer_order.download_pdf')
+                ->middleware('permission:view.laporan_order_sekolah');
+            // Detail satu sekolah beserta export Excel dan PDF-nya, per barang dan per kategori barang.
+            Route::get('/reports/customer-orders/{order}', [CustomerOrderReportController::class, 'show'])
+                ->whereNumber('order')
+                ->name('reports.customer_order.show')
+                ->middleware('permission:view.laporan_order_sekolah');
+            Route::get('/reports/customer-orders/{order}/excel', [CustomerOrderReportController::class, 'excel'])
+                ->whereNumber('order')
+                ->name('reports.customer_order.excel')
+                ->middleware('permission:view.laporan_order_sekolah');
+            Route::get('/reports/customer-orders/{order}/pdf', [CustomerOrderReportController::class, 'pdf'])
+                ->whereNumber('order')
+                ->name('reports.customer_order.pdf')
+                ->middleware('permission:view.laporan_order_sekolah');
+            Route::get('/reports/customer-orders/{order}/kategori/excel', [CustomerOrderReportController::class, 'kategoriExcel'])
+                ->whereNumber('order')
+                ->name('reports.customer_order.kategori_excel')
+                ->middleware('permission:view.laporan_order_sekolah');
+            Route::get('/reports/customer-orders/{order}/kategori/pdf', [CustomerOrderReportController::class, 'kategoriPdf'])
+                ->whereNumber('order')
+                ->name('reports.customer_order.kategori_pdf')
+                ->middleware('permission:view.laporan_order_sekolah');
 
             Route::get('/reports/progres', [LaporanProgresController::class, 'index'])
                 ->name('laporan_progres.index')

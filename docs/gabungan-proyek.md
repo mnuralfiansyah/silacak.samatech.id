@@ -40,13 +40,29 @@ memakai satu kode, satu database, dan satu domain. Basis kode diambil dari `inte
 
 ## Tema sidebar per proyek
 
-- Kelola Proyek > Tema Sidebar: 67 tema (35 latar gelap, 32 latar terang) di `App\Support\TemaSidebar`,
-  dengan pratinjau langsung (panel contoh dan menu samping halaman itu). Kunci tema yang sudah dipakai
-  proyek jangan diubah atau dihapus.
+- 111 tema di `App\Support\TemaSidebar`. Kunci tema yang sudah dipakai proyek jangan diubah atau dihapus.
+- Cara memilih (Kelola Proyek > Edit/Tambah, kartu Aplikasi > Tema menu samping): ringkasan tema yang
+  dipilih dan tombol Ganti tema. Tombol itu membuka panel dari kanan (`master/proyek/_pilih_tema.blade.php`):
+  - menu samping asli di kiri tidak diredupkan dan langsung berubah saat tema disorot atau diklik, jadi itulah
+    pratinjaunya. Di layar kecil, yang menu sampingnya tersembunyi, kotak "Dipilih" di atas panel menjadi contohnya;
+  - saring per keluarga warna (Merah, Oranye, Kuning, Hijau, Toska, Biru, Ungu, Pink, Cokelat, Abu & netral,
+    `KELUARGA_TEMA`), per gaya (Lembut = latar terang polos, Cerah = gradasi, Gelap = latar gelap polos),
+    atau cari nama. Di tiap keluarga urutannya lembut, cerah, gelap, dari terang ke gelap;
+  - tema yang sudah dipakai proyek lain diberi label kode proyeknya (tetap boleh dipilih);
+  - Pakai tema ini / ✕ / Esc menutup panel dan menyimpan pilihan di form; Batal kembali ke pilihan saat panel
+    dibuka. Pilihan baru diberi tanda "belum disimpan" sampai form disimpan.
+  - Tema baru wajib dimasukkan ke salah satu keluarga di `KELUARGA_TEMA`. Kalau belum, `TemaSidebarTest` gagal.
+- Jenis tema:
+  - 17 cerah bergradasi dengan teks gelap (Kuning Cerah = warna kartu Antrian Sorting di Dashboard);
+  - 27 gradasi warna dengan teks putih (Biru Cerah, Toska Cerah, Hijau Segar, Merah Menyala, Abu Slate dari
+    kartu status Dashboard, ujung atasnya sedikit lebih pekat supaya teks menu tetap terbaca);
+  - 35 latar gelap dan 32 latar terang polos.
+- Tema gradasi: latar memudar dari atas ke bawah di seluruh menu samping. Hover dan submenu aktif berupa
+  lapisan tembus pandang yang menjauhi warna teks, jadi kontrasnya naik, bukan turun.
   Kosong = tampilan bawaan (`sidebar-light-olive`); proyek lama tetap bawaan sampai superadmin memilih.
 - Sidebar mengikuti proyek yang sedang dibuka; superadmin di mode Semua Proyek melihat tampilan bawaan.
 - Kontras teks dijaga tes `TemaSidebarTest`: teks biasa, hover, menu aktif, dan submenu aktif minimal
-  4.5:1 (WCAG). Tema baru yang tidak lolos membuat tes gagal.
+  4.5:1 (WCAG), untuk tema gradasi di 21 titik sepanjang gradasinya. Tema baru yang tidak lolos membuat tes gagal.
 
 ## Kelompok barang di laporan per proyek
 

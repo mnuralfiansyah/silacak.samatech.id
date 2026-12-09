@@ -81,12 +81,17 @@
         @endif
     </td>
     <td class="text-center">
-
-        @if ($latestSuratJalanId)
-            <a class="btn btn-info" href="{{ route('surat_jalan_customers.show', $latestSuratJalanId) }}">
-                <i class="fas fa-file"></i> Detail
+        <div class="aksi-laporan">
+            <a class="btn btn-sm btn-primary" href="{{ route('reports.customer_order.show', $order->id) }}"
+               title="Barang yang diorder, disortir, dikirim, dan diterima">
+                <i class="fas fa-list-alt" aria-hidden="true"></i> Detail
             </a>
-        @endif
+            @if ($latestSuratJalanId)
+                <a class="btn btn-sm btn-info" href="{{ route('surat_jalan_customers.show', $latestSuratJalanId) }}">
+                    <i class="fas fa-file" aria-hidden="true"></i> Surat Jalan
+                </a>
+            @endif
+        </div>
     </td>
 </tr>
 @if ($rincian !== null)

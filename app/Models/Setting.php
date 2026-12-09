@@ -175,6 +175,32 @@ class Setting extends Model implements Auditable
         return null;
     }
 
+    /**
+     * Path file gambar kop surat (PNG/JPG) untuk dokumen yang digambar langsung,
+     * misalnya FPDF. Null bila belum ada kop atau filenya hilang.
+     */
+    public static function kopSuratFile(): ?string
+    {
+        $path = static::kopSuratPath();
+
+        try {
+            if (static::isUploadedKopSurat($path)) {
+                $disk = Storage::disk('public');
+                $file = $disk->exists($path) ? $disk->path($path) : null;
+            } elseif (preg_match('/^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(png|jpe?g)$/i', $path) && is_file(public_path($path))) {
+                $file = public_path($path);
+            } else {
+                return null;
+            }
+
+            $info = $file ? @getimagesize($file) : false;
+
+            return $info && in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true) ? $file : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private static function imageDataUri(string|false|null $isi): ?string
     {
         if (! is_string($isi) || $isi === '') {

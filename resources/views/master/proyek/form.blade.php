@@ -5,6 +5,13 @@
 @php
     $nilai = fn (string $field) => old($field, $proyek->{$field});
     $tanggal = fn (string $field) => old($field, optional($proyek->{$field})->format('Y-m-d'));
+    // Tema menu samping: ringkasan di kartu Aplikasi, pilihannya di panel _pilih_tema.
+    $pratinjauTema = \App\Support\TemaSidebar::pratinjau();
+    $temaTersimpan = (string) $proyek->tema_sidebar;
+    $temaDipilih = (string) old('tema_sidebar', $proyek->tema_sidebar);
+    $temaRingkas = $pratinjauTema[$temaDipilih] ?? $pratinjauTema[''];
+    $temaDipakai ??= [];
+    $gayaMini = fn (array $w) => '--latar:' . $w['latar_css'] . ';--teks:' . $w['teks'] . ';--aksen:' . $w['aksen'];
 @endphp
 
 @section('content')
@@ -111,6 +118,24 @@
                                     'maksMb' => 1,
                                     'bentuk' => 'logo',
                                 ])
+                                <div class="form-group mb-0">
+                                    <label for="bukaPilihTema">Tema menu samping</label>
+                                    <button type="button" id="bukaPilihTema" class="tema-ringkas @error('tema_sidebar') is-invalid @enderror"
+                                        aria-haspopup="dialog" aria-controls="panelTema">
+                                        <span class="tema-mini tema-mini-sedang" id="ringkasMini" style="{{ $gayaMini($temaRingkas['warna']) }}"><span></span><span></span><span></span></span>
+                                        <span class="tema-ringkas-teks">
+                                            <span class="tema-ringkas-nama" id="ringkasNama">{{ $temaRingkas['nama'] }}</span>
+                                            <span class="tema-ringkas-ket" id="ringkasKet">{{ $temaRingkas['ket'] }}</span>
+                                        </span>
+                                        <span class="tema-ringkas-aksi"><i class="fas fa-palette"></i> Ganti tema</span>
+                                    </button>
+                                    <div class="tema-belum-simpan" id="ringkasBelumSimpan" {{ $temaDipilih === $temaTersimpan ? 'hidden' : '' }}>
+                                        <i class="fas fa-info-circle"></i> Tema baru belum disimpan.
+                                        <button type="submit" class="btn btn-success btn-xs ml-auto"><i class="fas fa-save"></i> Simpan sekarang</button>
+                                    </div>
+                                    @error('tema_sidebar')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                                    <small class="form-text text-muted">Warna menu samping saat proyek ini dibuka, supaya tidak tertukar dengan proyek lain.</small>
+                                </div>
                             </div>
                         </div>
 
@@ -233,112 +258,7 @@
                     </div>
                 </div>
 
-                @php($temaDipilih = old('tema_sidebar', $proyek->tema_sidebar))
-                <div class="card card-dark card-outline">
-                    <div class="card-header"><h3 class="card-title"><i class="fas fa-palette"></i> Tema Sidebar</h3></div>
-                    <div class="card-body">
-                        <p class="text-muted small mb-3">
-                            Warna menu samping saat proyek ini dibuka, supaya tidak tertukar dengan proyek lain. Semua tema sudah diuji
-                            kontrasnya (minimal 4.5:1, standar WCAG), jadi teks menu selalu terbaca. <strong>Bawaan</strong> = tampilan seperti sekarang.
-                        </p>
-                        @error('tema_sidebar')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
-                        @php($pratinjauTema = \App\Support\TemaSidebar::pratinjau())
-                        <div class="row">
-                            <div class="col-lg-7 mb-3">
-                                @foreach (\App\Support\TemaSidebar::kelompok($pratinjauTema) as $judulKelompok => $daftarTema)
-                                    <div class="judul-kelompok-tema">{{ $judulKelompok }}@if (count($daftarTema) > 1) <span class="text-muted font-weight-normal">({{ count($daftarTema) }} tema)</span>@endif</div>
-                                    <div class="pilihan-tema">
-                                        @foreach ($daftarTema as $kunciTema => $t)
-                                            <label class="tema-opsi" data-tema="{{ $kunciTema }}" title="{{ $t['nama'] }}">
-                                                <input type="radio" name="tema_sidebar" value="{{ $kunciTema }}" @checked((string) $temaDipilih === (string) $kunciTema)>
-                                                <span class="tema-contoh" style="background:{{ $t['warna']['latar'] }};{{ $t['gelap'] ? '' : 'border:1px solid #dee2e6' }}">
-                                                    <span class="tema-baris" style="color:{{ $t['warna']['teks'] }}">Menu</span>
-                                                    <span class="tema-baris" style="background:{{ $t['warna']['aksen'] }};color:{{ $t['warna']['aksen_teks'] }}">Aktif</span>
-                                                    <span class="tema-baris" style="background:{{ $t['warna']['sub'] }};color:{{ $t['warna']['teks'] }}">Submenu</span>
-                                                </span>
-                                                <span class="tema-nama">{{ $t['nama'] }}</span>
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                @endforeach
-                                <small class="form-text text-muted mt-2">Arahkan kursor ke tema untuk melihat pratinjaunya, klik untuk memilih, lalu tekan Simpan.</small>
-                            </div>
-                            <div class="col-lg-5">
-                                <div class="pratinjau-tempel">
-                                    <div class="d-flex align-items-center mb-2">
-                                        <strong>Pratinjau</strong>
-                                        <div class="custom-control custom-switch ml-auto">
-                                            <input type="checkbox" class="custom-control-input" id="pratinjauDiMenu" checked>
-                                            <label class="custom-control-label small" for="pratinjauDiMenu">Coba juga di menu samping halaman ini</label>
-                                        </div>
-                                    </div>
-                                    <div class="pratinjau-wadah" id="pratinjauSidebar">
-                                        <div class="pv-sidebar">
-                                            <div class="pv-brand">
-                                                <img src="{{ $proyek->logoUrl() ?: \URL::to('/') . '/logo_samaraya.png' }}" alt="">
-                                                <span id="pratinjauNamaAplikasi">{{ $proyek->nama_aplikasi ?: 'Nama Aplikasi' }}</span>
-                                            </div>
-                                            <div class="pv-menu">
-                                                <div class="pv-item"><i class="fas fa-tachometer-alt"></i> Dashboard</div>
-                                                <div class="pv-item pv-aktif"><i class="fas fa-school"></i> Order Sekolah</div>
-                                                <div class="pv-item pv-disorot"><i class="fas fa-truck"></i> Surat Jalan <span class="pv-ket">disorot</span></div>
-                                                <div class="pv-item"><i class="fas fa-database"></i> Master Data <i class="fas fa-angle-down pv-kanan"></i></div>
-                                                <div class="pv-sub pv-sub-aktif"><i class="far fa-circle"></i> Barang</div>
-                                                <div class="pv-sub"><i class="far fa-circle"></i> Sekolah</div>
-                                                <div class="pv-sub"><i class="far fa-circle"></i> Kategori Barang</div>
-                                                <div class="pv-item"><i class="fas fa-chart-bar"></i> Laporan</div>
-                                            </div>
-                                        </div>
-                                        <div class="pv-halaman">
-                                            <div class="pv-navbar"><i class="fas fa-bars"></i><span class="pv-garis" style="width:40%"></span></div>
-                                            <div class="pv-isi">
-                                                <span class="pv-garis" style="width:55%;height:10px"></span>
-                                                <div class="pv-kartu"><span class="pv-garis"></span><span class="pv-garis" style="width:80%"></span><span class="pv-garis" style="width:65%"></span></div>
-                                                <div class="pv-kartu"><span class="pv-garis" style="width:70%"></span><span class="pv-garis"></span></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="small mt-2" id="pratinjauInfo"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <script type="application/json" id="dataTemaSidebar">@json($pratinjauTema)</script>
-                <style>
-                    .pratinjau-tempel { position: sticky; top: 70px; }
-                    .pratinjau-wadah { display: flex; height: 300px; border-radius: 8px; overflow: hidden; border: 1px solid #ced4da; box-shadow: 0 2px 8px rgba(0,0,0,.12); font-size: .82rem; }
-                    .pv-sidebar { width: 52%; background: var(--latar); color: var(--teks); transition: background .15s, color .15s; }
-                    .pv-brand { display: flex; align-items: center; gap: 7px; padding: 9px 10px; border-bottom: 1px solid var(--hover); color: var(--teks); font-weight: 300; font-size: .9rem; white-space: nowrap; overflow: hidden; }
-                    .pv-brand img { width: 24px; height: 24px; border-radius: 50%; object-fit: contain; background: #fff; }
-                    .pv-menu { padding: 6px; }
-                    .pv-item, .pv-sub { display: flex; align-items: center; gap: 7px; padding: 5px 8px; margin-bottom: 2px; border-radius: 4px; color: var(--teks); white-space: nowrap; }
-                    .pv-item i, .pv-sub i { width: 14px; text-align: center; }
-                    .pv-sub { padding-left: 18px; }
-                    .pv-aktif { background: var(--aksen); color: var(--aksen-teks); }
-                    .pv-disorot { background: var(--hover); }
-                    .pv-sub-aktif { background: var(--sub); }
-                    .pv-kanan { margin-left: auto; }
-                    .pv-ket { margin-left: auto; font-size: .65rem; opacity: .8; font-style: italic; }
-                    .pv-halaman { flex: 1; background: #f4f6f9; display: flex; flex-direction: column; }
-                    .pv-navbar { background: #fff; border-bottom: 1px solid #dee2e6; padding: 9px 10px; display: flex; align-items: center; gap: 8px; color: #6c757d; }
-                    .pv-isi { padding: 10px; }
-                    .pv-kartu { background: #fff; border-radius: 4px; padding: 8px; margin-top: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-                    .pv-garis { display: block; height: 7px; width: 100%; background: #dee2e6; border-radius: 4px; margin-bottom: 5px; }
-                    .pv-navbar .pv-garis { margin: 0; }
-                    .pilihan-tema { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: .75rem; }
-                    .judul-kelompok-tema { font-weight: 600; font-size: .9rem; margin: 1rem 0 .5rem; padding-bottom: .25rem; border-bottom: 1px solid #e9ecef; }
-                    .judul-kelompok-tema:first-child { margin-top: 0; }
-                    .tema-opsi { cursor: pointer; margin: 0; position: relative; }
-                    .tema-opsi input { position: absolute; opacity: 0; pointer-events: none; }
-                    .tema-contoh { display: block; border-radius: 6px; padding: 7px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
-                    .tema-baris { display: block; font-size: .75rem; line-height: 1.2; padding: 3px 7px; border-radius: 3px; margin-bottom: 4px; }
-                    .tema-baris:last-child { margin-bottom: 0; }
-                    .tema-nama { display: block; text-align: center; font-size: .8rem; margin-top: 5px; }
-                    .tema-opsi input:checked + .tema-contoh { outline: 3px solid #007bff; outline-offset: 2px; }
-                    .tema-opsi input:checked ~ .tema-nama { font-weight: 700; color: #007bff; }
-                    .tema-opsi input:focus-visible + .tema-contoh { outline: 3px dashed #007bff; outline-offset: 2px; }
-                </style>
+                @include('master.proyek._pilih_tema')
 
                 <div class="mb-4">
                     <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Simpan</button>
@@ -403,62 +323,5 @@
 
         kotak.querySelector('.batal-pilih').addEventListener('click', kembalikan);
     });
-
-    // Pratinjau tema sidebar: panel contoh selalu mengikuti tema yang disorot/dipilih; menu samping
-    // halaman ini ikut berubah sementara (belum disimpan) setelah pengguna menyentuh pilihan tema.
-    (function () {
-        var data = document.getElementById('dataTemaSidebar');
-        var panel = document.getElementById('pratinjauSidebar');
-        if (!data || !panel) { return; }
-        var TEMA = JSON.parse(data.textContent);
-        var info = document.getElementById('pratinjauInfo');
-        var saklar = document.getElementById('pratinjauDiMenu');
-        var aside = document.querySelector('aside.main-sidebar');
-        var kelasAsli = aside ? aside.className : '';
-        var gaya = document.createElement('style');
-        document.head.appendChild(gaya);
-        var sudahDisentuh = false;
-
-        function dipilih() {
-            var r = document.querySelector('input[name="tema_sidebar"]:checked');
-            return r ? r.value : '';
-        }
-
-        function tampilkan(kunci) {
-            var t = TEMA[kunci] || TEMA[''];
-            var w = t.warna;
-            panel.style.setProperty('--latar', w.latar);
-            panel.style.setProperty('--teks', w.teks);
-            panel.style.setProperty('--aksen', w.aksen);
-            panel.style.setProperty('--aksen-teks', w.aksen_teks);
-            panel.style.setProperty('--hover', w.hover);
-            panel.style.setProperty('--sub', w.sub);
-
-            var k = t.kontras;
-            var teks = document.createElement('span');
-            teks.textContent = t.nama + ' · kontras teks ' + k.teks + ':1, menu aktif ' + k.aktif + ':1, submenu ' + k.sub + ':1 ';
-            var lencana = document.createElement('span');
-            lencana.className = 'badge ' + (t.lolos ? 'badge-success' : 'badge-warning');
-            lencana.textContent = t.lolos ? 'Terbaca baik' : 'Kontras di bawah standar (4.5:1)';
-            info.replaceChildren(teks, lencana);
-
-            if (!aside || !sudahDisentuh) { return; }
-            if (saklar.checked) {
-                aside.className = kelasAsli.replace(/\b(sidebar-(light|dark)-[\w-]+|tema-sidebar[\w-]*)\b/g, '').replace(/\s+/g, ' ').trim() + ' ' + t.kelas;
-                gaya.textContent = t.css;
-            } else {
-                aside.className = kelasAsli;
-                gaya.textContent = '';
-            }
-        }
-
-        document.querySelectorAll('.tema-opsi').forEach(function (opsi) {
-            opsi.addEventListener('mouseenter', function () { sudahDisentuh = true; tampilkan(opsi.dataset.tema); });
-            opsi.addEventListener('mouseleave', function () { tampilkan(dipilih()); });
-            opsi.querySelector('input').addEventListener('change', function () { sudahDisentuh = true; tampilkan(dipilih()); });
-        });
-        saklar.addEventListener('change', function () { sudahDisentuh = true; tampilkan(dipilih()); });
-        tampilkan(dipilih());
-    })();
 </script>
 @endsection

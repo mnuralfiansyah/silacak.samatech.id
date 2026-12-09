@@ -79,7 +79,7 @@
                                             @endif
                                             {{ $proyek->nama_aplikasi }}
                                             @if ($tema = \App\Support\TemaSidebar::warna($proyek->tema_sidebar))
-                                                <span class="badge ml-1" style="background:{{ $tema['latar'] }};color:{{ $tema['teks'] }};border:1px solid {{ $tema['aksen'] }}"
+                                                <span class="badge ml-1" style="background:{{ $tema['latar_css'] }};color:{{ $tema['teks'] }};border:1px solid {{ $tema['aksen'] }}"
                                                     title="Tema sidebar">{{ $tema['nama'] }}</span>
                                             @else
                                                 <span class="badge badge-light border ml-1" title="Tema sidebar">Tema bawaan</span>

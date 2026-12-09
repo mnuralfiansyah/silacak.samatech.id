@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Exports\CustomerOrderReportExport;
+use App\Exports\RincianOrderSekolahPdf;
+use App\Exports\RincianOrderSekolahXlsx;
 use App\Helpers\MenuHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Bast;
@@ -10,16 +12,22 @@ use App\Models\BastCustomer;
 use App\Models\Customer;
 use App\Models\CustomerOrder;
 use App\Models\Kota;
+use App\Models\Setting;
 use App\Models\SuratJalanCustomer;
 use App\Services\CustomerOrderKoliService;
 use App\Services\CustomerOrderReportStatusService;
+use App\Services\LaporanSortingService;
+use App\Services\RincianOrderSekolahService;
 use App\Services\RingkasanOrderSekolahService;
+use App\Support\KelompokBarang;
 use DateTime;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class CustomerOrderReportController extends Controller
 {
@@ -29,7 +37,8 @@ class CustomerOrderReportController extends Controller
     public function __construct(
         private RingkasanOrderSekolahService $ringkasanOrder,
         private CustomerOrderKoliService $koli,
-        private CustomerOrderReportStatusService $statusLaporan
+        private CustomerOrderReportStatusService $statusLaporan,
+        private RincianOrderSekolahService $rincianOrder
     ) {
         $this->middleware(['auth', 'verified']);
         $this->middleware('permission:view.laporan_order_sekolah');
@@ -151,6 +160,210 @@ class CustomerOrderReportController extends Controller
     }
 
     /**
+     * Detail satu sekolah: qty order, disortir, dikirim, dan diterima per kategori dan per
+     * barang, plus riwayat sorting dan surat jalan. Tidak menandai order diterima (itu tugas
+     * halaman laporan) supaya halaman ini cepat dan tidak menulis ke database.
+     */
+    public function show(Request $request, int $order)
+    {
+        $data = $this->rincianSatu($request, $order);
+        $kategori = $this->rincianKategori($request, $data);
+        $riwayat = $this->rincianOrder->riwayat($order);
+        $sebelumnya = url()->previous();
+        $kembali = str_starts_with($sebelumnya, route('reports.customer_order')) && ! str_starts_with($sebelumnya, route('reports.customer_order.show', $order))
+            ? $sebelumnya
+            : route('reports.customer_order');
+
+        return view('reporting.customer_order_report.show', compact('data', 'kategori', 'riwayat', 'kembali'));
+    }
+
+    /** Excel per kategori barang satu sekolah. */
+    public function kategoriExcel(Request $request, int $order)
+    {
+        $data = $this->rincianSatu($request, $order);
+        $path = $this->fileSementara('xlsx');
+        (new RincianOrderSekolahXlsx($this->waktuCetak(), Setting::appName()))
+            ->kategori($data, $this->rincianKategori($request, $data), $path);
+
+        return $this->unduhExcel($path, $this->namaFile($data, 'xlsx', 'Kategori'));
+    }
+
+    /** PDF per kategori barang satu sekolah. */
+    public function kategoriPdf(Request $request, int $order)
+    {
+        $data = $this->rincianSatu($request, $order);
+
+        return $this->unduhPdf(
+            $this->pdfBaru($request)->kategori($data, $this->rincianKategori($request, $data)),
+            $this->namaFile($data, 'pdf', 'Kategori')
+        );
+    }
+
+    /** Excel rincian barang satu sekolah. */
+    public function excel(Request $request, int $order)
+    {
+        $data = $this->rincianSatu($request, $order);
+        $path = $this->fileSementara('xlsx');
+        (new RincianOrderSekolahXlsx($this->waktuCetak(), Setting::appName()))->satuSekolah($data, $path);
+
+        return $this->unduhExcel($path, $this->namaFile($data, 'xlsx'));
+    }
+
+    /** PDF rincian barang satu sekolah. */
+    public function pdf(Request $request, int $order)
+    {
+        $data = $this->rincianSatu($request, $order);
+
+        return $this->unduhPdf($this->pdfBaru($request)->satuSekolah($data), $this->namaFile($data, 'pdf'));
+    }
+
+    /**
+     * Download semua sekolah yang lolos filter laporan: sheet Ringkasan lalu satu sheet
+     * per sekolah.
+     */
+    public function downloadExcel(Request $request)
+    {
+        [$rincian, $keterangan] = $this->rincianSemua($request);
+        $path = $this->fileSementara('xlsx');
+        (new RincianOrderSekolahXlsx($this->waktuCetak(), Setting::appName()))->semua($rincian, $keterangan, $path);
+
+        return $this->unduhExcel($path, 'Laporan_Order_Sekolah_semua_' . $this->sekarang()->format('Y-m-d') . '.xlsx');
+    }
+
+    /**
+     * Download semua sekolah yang lolos filter laporan: halaman ringkasan lalu satu
+     * halaman A4 per sekolah, dengan bookmark.
+     */
+    public function downloadPdf(Request $request)
+    {
+        [$rincian, $keterangan] = $this->rincianSemua($request);
+
+        return $this->unduhPdf(
+            $this->pdfBaru($request)->semua($rincian, $keterangan),
+            'Laporan_Order_Sekolah_semua_' . $this->sekarang()->format('Y-m-d') . '.pdf'
+        );
+    }
+
+    /**
+     * Rincian satu order yang boleh dilihat user ini (proyek dan penyedia), atau 404.
+     */
+    private function rincianSatu(Request $request, int $orderId): array
+    {
+        $query = CustomerOrder::query()->whereKey($orderId);
+        if ($this->restrictsByPenyedia($request->user())) {
+            $query->where('customer_orders.penyedia_id', $request->user()->penyedia_id);
+        }
+        $status = $this->statusLaporan->klasifikasi($query)['status'];
+        abort_unless(isset($status[$orderId]), 404);
+
+        $rincian = $this->rincianOrder->untuk([$orderId], $status);
+        abort_unless(isset($rincian[$orderId]), 404);
+
+        return $rincian[$orderId];
+    }
+
+    /**
+     * Angka per kelompok dan kategori barang satu order. Kelompoknya ditentukan dari semua
+     * order proyek, sama seperti Laporan Sorting, supaya sekolah yang hanya memesan tas tetap
+     * masuk kelompok proyek seragam.
+     */
+    private function rincianKategori(Request $request, array $data): array
+    {
+        $kelompok = LaporanSortingService::kelompokDari(KelompokBarang::kategoriOrder(
+            $this->applyPenyediaScope(CustomerOrder::query(), $request->user())->select('customer_orders.id')
+        ));
+
+        return RincianOrderSekolahService::perKategori($data, $kelompok);
+    }
+
+    /**
+     * Rincian semua order yang lolos filter laporan, urut seperti tabel laporan,
+     * beserta keterangan filternya.
+     *
+     * @return array{0: array<int, array>, 1: string}
+     */
+    private function rincianSemua(Request $request): array
+    {
+        $filter = $this->bacaFilter($request);
+        $klasifikasi = $this->statusLaporan->klasifikasi($this->filteredQuery($request, $filter));
+        $ids = $this->queryTerurut($request, $filter, $klasifikasi['ids'])->pluck('customer_orders.id')->all();
+
+        return [$this->rincianOrder->untuk($ids, $klasifikasi['status']), $this->keteranganFilter($filter)];
+    }
+
+    /** Filter yang sedang dipakai dalam satu kalimat, untuk judul ringkasan. */
+    private function keteranganFilter(array $filter): string
+    {
+        $bagian = [];
+        if ($filter['search'] !== '') {
+            $bagian[] = 'pencarian "' . $filter['search'] . '"';
+        }
+        $bagian[] = $filter['kota_id'] > 0
+            ? (Kota::query()->whereKey($filter['kota_id'])->value('nama_kota') ?? 'kab/kota #' . $filter['kota_id'])
+            : 'semua kab/kota';
+        if ($filter['tanggal_from'] !== '' || $filter['tanggal_to'] !== '') {
+            $tanggal = fn (string $nilai) => $nilai === '' ? '…' : DateTime::createFromFormat('!Y-m-d', $nilai)->format('d/m/Y');
+            $bagian[] = 'tanggal ' . $tanggal($filter['tanggal_from']) . ' s/d ' . $tanggal($filter['tanggal_to']);
+        }
+        $bagian[] = $filter['status'] !== ''
+            ? 'status ' . (CustomerOrderReportStatusService::LABEL[$filter['status']] ?? RingkasanOrderSekolahService::STATUS[$filter['status']])
+            : 'semua status';
+
+        return 'Filter: ' . implode(', ', $bagian);
+    }
+
+    private function pdfBaru(Request $request): RincianOrderSekolahPdf
+    {
+        return new RincianOrderSekolahPdf(
+            $this->waktuCetak(),
+            (string) ($request->user()->name ?? '-'),
+            Setting::appName(),
+            Setting::kopSuratFile()
+        );
+    }
+
+    private function waktuCetak(): string
+    {
+        return $this->sekarang()->format('d/m/Y H:i');
+    }
+
+    /** Waktu sekarang di zona waktu pengguna (aplikasi menyimpan UTC). */
+    private function sekarang(): \Illuminate\Support\Carbon
+    {
+        return now(env('TIMEZONE_WAKTU', 'Asia/Jakarta'));
+    }
+
+    /** Nama file satu sekolah, misalnya Rincian_SDN-1-SUKAMAJU_CO-20261207-0065.xlsx. */
+    private function namaFile(array $data, string $ekstensi, string $awalan = 'Rincian'): string
+    {
+        $aman = fn (string $teks) => Str::limit(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', Str::ascii($teks)), '-'), 60, '');
+
+        return $awalan . '_' . ($aman(RincianOrderSekolahService::singkatSekolah($data['sekolah'])) ?: 'sekolah')
+            . '_' . ($aman($data['nomor']) ?: $data['id']) . '.' . $ekstensi;
+    }
+
+    private function fileSementara(string $ekstensi): string
+    {
+        return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'rincian_order_' . Str::uuid() . '.' . $ekstensi;
+    }
+
+    private function unduhExcel(string $path, string $nama)
+    {
+        return response()
+            ->download($path, $nama, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+            ->deleteFileAfterSend();
+    }
+
+    private function unduhPdf(string $isi, string $nama)
+    {
+        return response($isi, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $nama, Str::ascii($nama)),
+            'Content-Length' => (string) strlen($isi),
+        ]);
+    }
+
+    /**
      * Filter dari URL. Hanya teks biasa yang dipakai; nilai lain (misalnya array dari URL
      * yang diketik manual), tanggal yang tidak valid, dan status yang tidak dikenal
      * diabaikan supaya halaman tidak error. per_page di luar pilihan kembali ke 10.
@@ -181,16 +394,8 @@ class CustomerOrderReportController extends Controller
 
     private function buildReportQuery(Request $request, array $filter, array $idsPerStatus)
     {
-        $query = $this->filteredQuery($request, $filter)
+        return $this->queryTerurut($request, $filter, $idsPerStatus)
             ->select('customer_orders.*')
-            ->leftJoin('customers as urut_customer', function ($join) {
-                $join->on('urut_customer.id', '=', 'customer_orders.customer_id')
-                    ->whereNull('urut_customer.deleted_at');
-            })
-            ->leftJoin('kotas as urut_kota', function ($join) {
-                $join->on('urut_kota.id', '=', 'urut_customer.kota_id')
-                    ->whereNull('urut_kota.deleted_at');
-            })
             ->with(['customer.kota', 'customer.kecamatan'])
             ->addSelect(DB::raw('COALESCE(customer_orders.jumlah_qty, 0) as report_ordered_qty'))
             ->addSelect([
@@ -204,17 +409,32 @@ class CustomerOrderReportController extends Controller
                     ->orderByDesc('surat_jalan_customers.id')
                     ->limit(1),
             ]);
+    }
+
+    /**
+     * Order yang lolos filter (termasuk status), urut per kabupaten/kota seperti tabel
+     * laporan. Dipakai tabel laporan dan Download semua supaya urutannya sama.
+     */
+    private function queryTerurut(Request $request, array $filter, array $idsPerStatus)
+    {
+        $query = $this->filteredQuery($request, $filter)
+            ->leftJoin('customers as urut_customer', function ($join) {
+                $join->on('urut_customer.id', '=', 'customer_orders.customer_id')
+                    ->whereNull('urut_customer.deleted_at');
+            })
+            ->leftJoin('kotas as urut_kota', function ($join) {
+                $join->on('urut_kota.id', '=', 'urut_customer.kota_id')
+                    ->whereNull('urut_kota.deleted_at');
+            });
 
         if ($filter['status'] !== '') {
             $query->whereIn('customer_orders.id', $idsPerStatus[$filter['status']]);
         }
 
         // Kota tanpa nama tampil terakhir; id menstabilkan urutan di dalam kota saat paginasi.
-        $query->orderByRaw('urut_kota.nama_kota IS NULL')
+        return $query->orderByRaw('urut_kota.nama_kota IS NULL')
             ->orderBy('urut_kota.nama_kota')
             ->orderBy('customer_orders.id');
-
-        return $query;
     }
 
     /**

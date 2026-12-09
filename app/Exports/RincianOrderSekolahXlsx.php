@@ -1,0 +1,455 @@
+<?php
+
+namespace App\Exports;
+
+use App\Services\RincianOrderSekolahService;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Cell\NumericCell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Hyperlink;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Border;
+use OpenSpout\Common\Entity\Style\BorderName;
+use OpenSpout\Common\Entity\Style\BorderPart;
+use OpenSpout\Common\Entity\Style\BorderWidth;
+use OpenSpout\Common\Entity\Style\CellAlignment;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\AutoFilter;
+use OpenSpout\Writer\XLSX\Entity\SheetView;
+use OpenSpout\Writer\XLSX\Options;
+use OpenSpout\Writer\XLSX\Options\PageMargin;
+use OpenSpout\Writer\XLSX\Options\PageOrientation;
+use OpenSpout\Writer\XLSX\Options\PageSetup;
+use OpenSpout\Writer\XLSX\Options\PaperSize;
+use OpenSpout\Writer\XLSX\Properties;
+use OpenSpout\Writer\XLSX\Writer;
+
+/**
+ * File Excel rincian barang order sekolah dari RincianOrderSekolahService.
+ *
+ * Satu sekolah: satu sheet berisi identitas, tabel barang (atau tabel kategori barang per
+ * kelompok), dan total. Download semua:
+ * sheet Ringkasan (satu baris per sekolah, nama sekolah bisa diklik), lalu satu sheet
+ * per sekolah. Ditulis bertahap dengan OpenSpout supaya ratusan sheet tetap cepat.
+ * Angka disimpan sebagai angka; total memakai rumus SUM.
+ */
+final class RincianOrderSekolahXlsx
+{
+    /** Baris judul tabel barang di sheet sekolah; baris di atasnya identitas sekolah. */
+    public const BARIS_JUDUL_SEKOLAH = 7;
+
+    /** Baris judul tabel di sheet Ringkasan. */
+    public const BARIS_JUDUL_RINGKASAN = 4;
+
+    public const SHEET_RINGKASAN = 'Ringkasan';
+
+    private const KOLOM_SEKOLAH = ['No', 'Barang', 'Kategori', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Kurang', 'Keterangan'];
+
+    private const KOLOM_RINGKASAN = ['No', 'Kab/Kota', 'Kecamatan', 'Sekolah', 'Siswa', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Kurang', 'Status'];
+
+    private const KOLOM_KATEGORI = ['Kategori Barang', 'Qty Order', 'Disortir', 'Dikirim', 'Belum Diterima', 'Diterima (%)'];
+
+    /** Latar dan warna teks baris kelompok, sama dengan tabel di halaman Detail. */
+    private const WARNA_KELOMPOK = [
+        'seragam' => ['EEF4FB', '0B3D79'],
+        'tas' => ['E8F6F8', '0B5560'],
+        'sepatu' => ['F1EDFF', '3D2496'],
+        'alat_tulis' => ['EEF1F5', '334155'],
+    ];
+
+    private const WARNA_KELOMPOK_LAIN = ['EEF1F5', '334155'];
+
+    /** @var array<string, Style> */
+    private array $gaya;
+
+    /**
+     * @param  string  $dicetak  waktu cetak, misalnya "09/12/2026 10:15"
+     */
+    public function __construct(private string $dicetak, private string $namaAplikasi = 'SILACAK')
+    {
+        $dasar = new Style(fontSize: 10, fontName: 'Arial');
+        $garis = fn (string $warna = 'BFBFBF') => new Border(
+            new BorderPart(BorderName::TOP, $warna, BorderWidth::THIN),
+            new BorderPart(BorderName::RIGHT, $warna, BorderWidth::THIN),
+            new BorderPart(BorderName::BOTTOM, $warna, BorderWidth::THIN),
+            new BorderPart(BorderName::LEFT, $warna, BorderWidth::THIN),
+        );
+        $sel = $dasar->withBorder($garis());
+        $kepala = $sel->withFontBold(true)->withBackgroundColor('DDE6F3')
+            ->withBorder($garis()->withBorderPart(new BorderPart(BorderName::BOTTOM, '7F9CC9', BorderWidth::MEDIUM)));
+        $total = $sel->withFontBold(true)->withBackgroundColor('EEF2F8')
+            ->withBorder($garis()->withBorderPart(new BorderPart(BorderName::TOP, '7F9CC9', BorderWidth::MEDIUM)));
+        $kanan = fn (Style $gaya) => $gaya->withCellAlignment(CellAlignment::RIGHT);
+
+        $this->gaya = [
+            'dasar' => $dasar,
+            'judul' => $dasar->withFontBold(true)->withFontSize(14),
+            'label' => $dasar->withFontColor('595959'),
+            'tebal' => $dasar->withFontBold(true),
+            'angka_kiri' => $dasar->withCellAlignment(CellAlignment::LEFT),
+            'tautan' => $dasar->withFontColor('0563C1')->withFontUnderline(true),
+            'kepala' => $kepala,
+            'kepala_angka' => $kanan($kepala),
+            'sel' => $sel,
+            'sel_tautan' => $sel->withFontColor('0563C1')->withFontUnderline(true),
+            'sel_kurang' => $sel->withFontBold(true)->withFontColor('C00000'),
+            'ket_kirim' => $sel->withBackgroundColor('DDEBF7'),
+            'ket_kurang' => $sel->withBackgroundColor('FFF2CC'),
+            'ket_lebih' => $sel->withBackgroundColor('FCE4D6'),
+            'total' => $total,
+            'total_kurang' => $total->withFontColor('C00000'),
+            'persen' => $sel->withFormat('0.0%'),
+            'total_persen' => $total->withFormat('0.0%'),
+            'sel_kosong' => $kanan($sel->withFontColor('808080')),
+        ];
+    }
+
+    /**
+     * Satu sekolah per kelompok dan kategori barang, satu sheet.
+     *
+     * @param  array  $kategori  dari RincianOrderSekolahService::perKategori()
+     */
+    public function kategori(array $data, array $kategori, string $path): void
+    {
+        $writer = $this->buka($path, 'Kategori barang ' . $data['sekolah']);
+        $nama = $this->bersihkanNamaSheet(RincianOrderSekolahService::singkatSekolah($data['sekolah']));
+        $writer->getCurrentSheet()->setName($nama === '' ? 'Kategori' : $nama);
+        $this->tulisKategori($writer, $data, $kategori);
+        $writer->close();
+    }
+
+    /**
+     * Satu sekolah, satu sheet.
+     */
+    public function satuSekolah(array $data, string $path): void
+    {
+        $writer = $this->buka($path, 'Rincian barang ' . $data['sekolah']);
+        $nama = $this->bersihkanNamaSheet(RincianOrderSekolahService::singkatSekolah($data['sekolah']));
+        $writer->getCurrentSheet()->setName($nama === '' ? 'Rincian' : $nama);
+        $this->tulisSekolah($writer, $data, false);
+        $writer->close();
+    }
+
+    /**
+     * Sheet Ringkasan, lalu satu sheet per sekolah dengan urutan $rincian.
+     *
+     * @param  array<int, array>  $rincian
+     * @param  string  $keteranganFilter  misalnya "Filter: semua kab/kota, semua status"
+     */
+    public function semua(array $rincian, string $keteranganFilter, string $path): void
+    {
+        $writer = $this->buka($path, 'Laporan Order Sekolah');
+        $namaSheet = $this->namaSheetSekolah($rincian);
+
+        $writer->getCurrentSheet()->setName(self::SHEET_RINGKASAN);
+        $this->tulisRingkasan($writer, $rincian, $namaSheet, $keteranganFilter);
+
+        foreach ($rincian as $id => $data) {
+            $writer->addNewSheetAndMakeItCurrent()->setName($namaSheet[$id]);
+            $this->tulisSekolah($writer, $data, true);
+        }
+
+        $writer->close();
+    }
+
+    /**
+     * Nama sheet tiap sekolah: nomor urut + nama sekolah disingkat, maksimal 31 huruf
+     * (batas Excel). Nomor urut menjaga urutan dan mencegah nama kembar.
+     *
+     * @param  array<int, array>  $rincian
+     * @return array<int, string>
+     */
+    public function namaSheetSekolah(array $rincian): array
+    {
+        $lebarNomor = max(3, strlen((string) count($rincian)));
+        $nama = [];
+        $urut = 0;
+        foreach ($rincian as $id => $data) {
+            $nomor = str_pad((string) ++$urut, $lebarNomor, '0', STR_PAD_LEFT);
+            $nama[$id] = $this->bersihkanNamaSheet($nomor . ' ' . RincianOrderSekolahService::singkatSekolah($data['sekolah']));
+        }
+
+        return $nama;
+    }
+
+    private function buka(string $path, string $judul): Writer
+    {
+        $options = new Options(
+            FALLBACK_STYLE: $this->gaya['dasar'],
+            pageMargin: new PageMargin(top: 0.5, right: 0.4, bottom: 0.5, left: 0.4),
+            // A4 tegak, muat satu halaman lebar; tinggi mengikuti isi.
+            pageSetup: new PageSetup(PageOrientation::PORTRAIT, PaperSize::A4, fitToHeight: 0, fitToWidth: 1),
+            properties: new Properties(
+                title: $judul,
+                application: $this->namaAplikasi,
+                creator: $this->namaAplikasi,
+                lastModifiedBy: $this->namaAplikasi,
+            ),
+            // Kompresi ringan: ±20 ms lebih cepat untuk 100+ sheet, file hanya ±10% lebih besar.
+            compressionLevel: 1,
+        );
+
+        $writer = new Writer($options);
+        $writer->openToFile($path);
+
+        return $writer;
+    }
+
+    private function tulisSekolah(Writer $writer, array $d, bool $tautanRingkasan): void
+    {
+        $sheet = $writer->getCurrentSheet();
+        $sheet->setColumnWidth(6, 1);
+        $sheet->setColumnWidth(32, 2);
+        $sheet->setColumnWidth(16, 3);
+        $sheet->setColumnWidth(10, 4, 5, 6, 7, 8);
+        $sheet->setColumnWidth(36, 9);
+
+        $judul = self::BARIS_JUDUL_SEKOLAH;
+        $jumlah = count($d['barang']);
+        $awal = $judul + 1;
+        $akhir = $judul + max($jumlah, 1);
+        $sheet->setSheetView(new SheetView(freezeRow: $awal));
+        if ($jumlah > 0) {
+            $sheet->setAutoFilter(new AutoFilter(0, $judul, count(self::KOLOM_SEKOLAH) - 1, $akhir));
+        }
+
+        $g = $this->gaya;
+        $baris1 = [0 => $this->teks('RINCIAN BARANG ORDER SEKOLAH', $g['judul'])];
+        if ($tautanRingkasan) {
+            $baris1[8] = new StringCell('← ' . self::SHEET_RINGKASAN, $g['tautan'], null, Hyperlink::toSheet(self::SHEET_RINGKASAN));
+        }
+        $writer->addRow(new Row($baris1));
+        $this->tulisIdentitas($writer, $d, 2, 6, 8);
+        $writer->addRow(new Row([]));
+        $writer->addRow($this->barisKepala(self::KOLOM_SEKOLAH, [0, 3, 4, 5, 6, 7]));
+
+        $no = 0;
+        foreach ($d['barang'] as $b) {
+            $keterangan = RincianOrderSekolahService::teksKeterangan($b);
+            $writer->addRow(new Row([
+                new NumericCell(++$no, $g['sel']),
+                $this->teks($b['nama'], $g['sel']),
+                $this->teks((string) $b['kategori'], $g['sel']),
+                new NumericCell($b['order'], $g['sel']),
+                new NumericCell($b['disortir'], $g['sel']),
+                new NumericCell($b['dikirim'], $g['sel']),
+                new NumericCell($b['diterima'], $g['sel']),
+                new NumericCell($b['kurang'], $b['kurang'] > 0 ? $g['sel_kurang'] : $g['sel']),
+                $this->teks($keterangan, $this->gayaKeterangan($b)),
+            ]));
+        }
+        if ($jumlah === 0) {
+            $writer->addRow(new Row([1 => $this->teks('Belum ada barang di order ini', $g['label'])]));
+        }
+
+        $sel = [
+            0 => $this->teks('', $g['total']),
+            1 => $this->teks('TOTAL (' . $jumlah . ' barang)', $g['total']),
+            2 => $this->teks('', $g['total']),
+        ];
+        foreach (['order', 'disortir', 'dikirim', 'diterima', 'kurang'] as $i => $kolom) {
+            $gaya = $kolom === 'kurang' && $d['total']['kurang'] > 0 ? $g['total_kurang'] : $g['total'];
+            $sel[3 + $i] = $this->jumlah(3 + $i, $awal, $akhir, $jumlah > 0, $gaya);
+        }
+        $sel[8] = $this->teks('', $g['total']);
+        $writer->addRow(new Row($sel));
+    }
+
+    /**
+     * Identitas sekolah empat baris: label di kolom A, nilainya di $kolomNilai; label kedua
+     * di $kolomLabel2, nilainya di $kolomNilai2 (indeks kolom mulai 0).
+     */
+    private function tulisIdentitas(Writer $writer, array $d, int $kolomNilai, int $kolomLabel2, int $kolomNilai2): void
+    {
+        $g = $this->gaya;
+        $identitas = [
+            ['Sekolah', $this->teks($d['sekolah'], $g['tebal']), 'Tanggal order', $d['tanggal']],
+            ['Kab/Kota', $this->teks((string) $d['kota']), 'No. order', $d['nomor']],
+            ['Kecamatan', $this->teks((string) $d['kecamatan']), 'Status', $d['status_label']],
+            ['Jumlah siswa', new NumericCell($d['jumlah_siswa'], $g['angka_kiri']), 'Dicetak', $this->dicetak],
+        ];
+        foreach ($identitas as [$label, $nilai, $label2, $nilai2]) {
+            $writer->addRow(new Row([
+                0 => $this->teks($label, $g['label']),
+                $kolomNilai => $nilai,
+                $kolomLabel2 => $this->teks($label2, $g['label']),
+                $kolomNilai2 => $this->teks((string) $nilai2),
+            ]));
+        }
+    }
+
+    /**
+     * Sheet kategori barang: baris kelompok (Seragam & Atribut, Tas, ...) diikuti baris
+     * kategorinya (menjorok), lalu total. Diterima (%) = qty diterima yang sesuai order.
+     */
+    private function tulisKategori(Writer $writer, array $d, array $kategori): void
+    {
+        $sheet = $writer->getCurrentSheet();
+        $sheet->setColumnWidth(36, 1);
+        $sheet->setColumnWidth(15, 2, 3, 4, 5, 6);
+        $sheet->setSheetView(new SheetView(freezeRow: self::BARIS_JUDUL_SEKOLAH + 1));
+
+        $g = $this->gaya;
+        $writer->addRow(new Row([$this->teks('RINCIAN KATEGORI BARANG ORDER SEKOLAH', $g['judul'])]));
+        $this->tulisIdentitas($writer, $d, 1, 3, 4);
+        $writer->addRow(new Row([]));
+        $writer->addRow($this->barisKepala(self::KOLOM_KATEGORI, [1, 2, 3, 4, 5]));
+
+        $baris = function (string $nama, array $angka, Style $gayaNama, Style $gayaAngka, Style $gayaKurang, Style $gayaPersen): Row {
+            return new Row([
+                $this->teks($nama, $gayaNama),
+                new NumericCell($angka['order'], $gayaAngka),
+                new NumericCell($angka['disortir'], $gayaAngka),
+                new NumericCell($angka['dikirim'], $gayaAngka),
+                new NumericCell($angka['belum_diterima'], $angka['belum_diterima'] > 0 ? $gayaKurang : $gayaAngka),
+                $angka['order'] > 0
+                    ? new NumericCell(self::pecahanDiterima($angka), $gayaPersen)
+                    : $this->teks('-', $this->gaya['sel_kosong']),
+            ]);
+        };
+
+        foreach ($kategori['kelompok'] as $k) {
+            [$latar, $warnaTeks] = self::WARNA_KELOMPOK[$k['kunci']] ?? self::WARNA_KELOMPOK_LAIN;
+            $tebal = $g['sel']->withFontBold(true)->withBackgroundColor($latar);
+            $writer->addRow($baris($k['judul'], $k, $tebal->withFontColor($warnaTeks), $tebal, $tebal->withFontColor('C00000'), $tebal->withFormat('0.0%')));
+            foreach ($k['kategori'] as $kat) {
+                // OpenSpout belum punya indentasi sel: kategori menjorok dengan spasi.
+                $writer->addRow($baris('    ' . $kat['nama'], $kat, $g['sel'], $g['sel'], $g['sel_kurang'], $g['persen']));
+            }
+        }
+        if ($kategori['kelompok'] === []) {
+            $writer->addRow(new Row([$this->teks('Belum ada barang di order ini', $g['label'])]));
+        }
+
+        $writer->addRow($baris('TOTAL', $kategori['total'], $g['total'], $g['total'], $g['total_kurang'], $g['total_persen']));
+    }
+
+    /**
+     * Bagian qty order yang sudah diterima, dibulatkan ke bawah per 0,1% supaya sisa
+     * sedikit tidak tampil sebagai 100,0%.
+     */
+    private static function pecahanDiterima(array $angka): float
+    {
+        return floor($angka['diterima_sesuai'] / $angka['order'] * 1000) / 1000;
+    }
+
+    /**
+     * @param  array<int, array>  $rincian
+     * @param  array<int, string>  $namaSheet
+     */
+    private function tulisRingkasan(Writer $writer, array $rincian, array $namaSheet, string $keteranganFilter): void
+    {
+        $sheet = $writer->getCurrentSheet();
+        $sheet->setColumnWidth(6, 1);
+        $sheet->setColumnWidth(22, 2);
+        $sheet->setColumnWidth(20, 3);
+        $sheet->setColumnWidth(40, 4);
+        $sheet->setColumnWidth(8, 5);
+        $sheet->setColumnWidth(10, 6, 7, 8, 9, 10);
+        $sheet->setColumnWidth(26, 11);
+
+        $judul = self::BARIS_JUDUL_RINGKASAN;
+        $jumlah = count($rincian);
+        $awal = $judul + 1;
+        $akhir = $judul + max($jumlah, 1);
+        $sheet->setSheetView(new SheetView(freezeRow: $awal, tabSelected: true));
+        if ($jumlah > 0) {
+            $sheet->setAutoFilter(new AutoFilter(0, $judul, count(self::KOLOM_RINGKASAN) - 1, $akhir));
+        }
+
+        $g = $this->gaya;
+        $writer->addRow(new Row([$this->teks('RINGKASAN ORDER SEKOLAH', $g['judul'])]));
+        $writer->addRow(new Row([$this->teks($keteranganFilter . ' · ' . $jumlah . ' sekolah · dicetak ' . $this->dicetak, $g['label'])]));
+        $writer->addRow(new Row([]));
+        $writer->addRow($this->barisKepala(self::KOLOM_RINGKASAN, [0, 4, 5, 6, 7, 8, 9]));
+
+        $no = 0;
+        foreach ($rincian as $id => $d) {
+            $t = $d['total'];
+            $writer->addRow(new Row([
+                new NumericCell(++$no, $g['sel']),
+                $this->teks((string) $d['kota'], $g['sel']),
+                $this->teks((string) $d['kecamatan'], $g['sel']),
+                new StringCell($d['sekolah'], $g['sel_tautan'], null, Hyperlink::toSheet($namaSheet[$id])->withTooltip('Buka sheet ' . $namaSheet[$id])),
+                new NumericCell($d['jumlah_siswa'], $g['sel']),
+                new NumericCell($t['order'], $g['sel']),
+                new NumericCell($t['disortir'], $g['sel']),
+                new NumericCell($t['dikirim'], $g['sel']),
+                new NumericCell($t['diterima'], $g['sel']),
+                new NumericCell($t['kurang'], $t['kurang'] > 0 ? $g['sel_kurang'] : $g['sel']),
+                $this->teks($d['status_label'], $g['sel']),
+            ]));
+        }
+        if ($jumlah === 0) {
+            $writer->addRow(new Row([3 => $this->teks('Tidak ada sekolah yang cocok dengan filter', $g['label'])]));
+        }
+
+        $totalKurang = array_sum(array_map(fn (array $d) => $d['total']['kurang'], $rincian));
+        $sel = [
+            0 => $this->teks('', $g['total']),
+            1 => $this->teks('TOTAL', $g['total']),
+            2 => $this->teks('', $g['total']),
+            3 => $this->teks($jumlah . ' sekolah', $g['total']),
+        ];
+        for ($kolom = 4; $kolom <= 9; $kolom++) {
+            $sel[$kolom] = $this->jumlah($kolom, $awal, $akhir, $jumlah > 0, $kolom === 9 && $totalKurang > 0 ? $g['total_kurang'] : $g['total']);
+        }
+        $sel[10] = $this->teks('', $g['total']);
+        $writer->addRow(new Row($sel));
+    }
+
+    /**
+     * @param  list<string>  $judul
+     * @param  list<int>  $kolomAngka
+     */
+    private function barisKepala(array $judul, array $kolomAngka): Row
+    {
+        $sel = [];
+        foreach ($judul as $i => $teks) {
+            $sel[$i] = $this->teks($teks, in_array($i, $kolomAngka, true) && $i > 0 ? $this->gaya['kepala_angka'] : $this->gaya['kepala']);
+        }
+
+        return new Row($sel);
+    }
+
+    /** Rumus SUM satu kolom dari baris $awal sampai $akhir; 0 bila tabelnya kosong. */
+    private function jumlah(int $kolom, int $awal, int $akhir, bool $adaIsi, Style $gaya): Cell
+    {
+        if (! $adaIsi) {
+            return new NumericCell(0, $gaya);
+        }
+        $huruf = chr(ord('A') + $kolom);
+
+        return new FormulaCell("=SUM({$huruf}{$awal}:{$huruf}{$akhir})", null, $gaya);
+    }
+
+    private function gayaKeterangan(array $barang): Style
+    {
+        $jenis = array_column($barang['keterangan'], 'jenis');
+
+        return match (true) {
+            $jenis === [] => $this->gaya['sel'],
+            in_array('lebih', $jenis, true) => $this->gaya['ket_lebih'],
+            $jenis === ['kirim'] => $this->gaya['ket_kirim'],
+            default => $this->gaya['ket_kurang'],
+        };
+    }
+
+    /** Sel teks; teks yang diawali "=" tetap teks, bukan rumus. */
+    private function teks(string $nilai, ?Style $gaya = null): StringCell
+    {
+        return new StringCell($nilai, $gaya);
+    }
+
+    /**
+     * Nama sheet yang sah di Excel: tanpa \ / ? * : [ ], maksimal 31 huruf, tidak
+     * diawali atau diakhiri tanda petik.
+     */
+    private function bersihkanNamaSheet(string $nama): string
+    {
+        $nama = preg_replace('/\s+/u', ' ', str_replace(['\\', '/', '?', '*', ':', '[', ']'], ' ', $nama));
+
+        return trim(mb_substr(trim((string) $nama, " '"), 0, 31), " '");
+    }
+}

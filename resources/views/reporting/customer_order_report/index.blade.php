@@ -168,10 +168,28 @@
             <div class="card">
                 <div class="card-header">
                     <h3 class="card-title"><i class="fas fa-list"></i> Ringkasan</h3>
-                    <div class="card-tools">
+                    <div class="card-tools tombol-export">
                         <a href="{{ route('reports.customer_order.export', request()->except(['page', 'per_page'])) }}" class="btn btn-success btn-sm">
                             <i class="fas fa-file-excel"></i> Export Excel
                         </a>
+                        @php $parameterDownload = request()->except(['page', 'per_page']); @endphp
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-dark btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                <i class="fas fa-download" aria-hidden="true"></i> Download semua
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-right menu-download">
+                                <a class="dropdown-item" href="{{ route('reports.customer_order.download_excel', $parameterDownload) }}">
+                                    <span class="ikon-file bg-excel" aria-hidden="true">XLS</span>
+                                    <span><strong>Excel: 1 sekolah = 1 sheet</strong><small>Sheet pertama Ringkasan, lalu {{ $angka($orders->total()) }} sheet sekolah</small></span>
+                                </a>
+                                <a class="dropdown-item" href="{{ route('reports.customer_order.download_pdf', $parameterDownload) }}">
+                                    <span class="ikon-file bg-pdf" aria-hidden="true">PDF</span>
+                                    <span><strong>PDF: 1 sekolah = 1 halaman</strong><small>A4 siap cetak, dengan bookmark per sekolah</small></span>
+                                </a>
+                                <div class="dropdown-divider"></div>
+                                <p class="catatan-download">Isi mengikuti filter yang sedang dipakai: pencarian, kab/kota, tanggal, dan status. Saat ini: {{ $angka($orders->total()) }} sekolah.</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="card-body p-0">
@@ -189,7 +207,7 @@
                                     <th class="text-right" style="width: 140px">Qty Diterima Sekolah</th>
                                     <th class="text-right" style="width: 150px">Qty Belum Dikirim</th>
                                     <th style="width: 140px" class="text-center">Status</th>
-                                    <th style="width: 140px" class="text-center">Aksi</th>
+                                    <th style="width: 200px" class="text-center">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -260,6 +278,19 @@
 @push('css')
 <style>
     @include('reporting.customer_order_report.partials.status_card_styles')
+
+    /* Tombol export di judul kartu Ringkasan; menu Download semua. */
+    .tombol-export { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+    .menu-download { width: 330px; max-width: calc(100vw - 2rem); padding: .35rem; }
+    .menu-download .dropdown-item { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem; border-radius: 4px; white-space: normal; }
+    .menu-download .dropdown-item strong { display: block; }
+    .menu-download .dropdown-item small { display: block; color: #5a6268; }
+    .menu-download .ikon-file { flex: none; width: 34px; height: 34px; border-radius: 6px; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .75rem; }
+    .menu-download .bg-excel { background: #1d6f42; }
+    .menu-download .bg-pdf { background: #c0392b; }
+    .menu-download .catatan-download { margin: 0; padding: .3rem .6rem .2rem; font-size: .8rem; color: #5a6268; }
+    .aksi-laporan { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; }
+    .aksi-laporan .btn { white-space: nowrap; }
 
     /* Nomor halaman turun baris di layar sempit, bukan melebarkan halaman. */
     .card-footer .pagination { flex-wrap: wrap; row-gap: .25rem; }
