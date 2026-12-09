@@ -235,6 +235,31 @@
                                         </tr>
                                     @endforelse
                                 </tbody>
+                                @if ($pengeluaran_barangs->total() > 0)
+                                    @php
+                                        $angkaKoli = fn ($nilai) => number_format((int) $nilai, 0, ',', '.');
+                                        $lebihDariSatuHalaman = $pengeluaran_barangs->lastPage() > 1;
+                                    @endphp
+                                    <tfoot class="tfoot-koli">
+                                        @if ($lebihDariSatuHalaman)
+                                            <tr>
+                                                <th colspan="4" class="text-right font-weight-normal">Total koli halaman ini</th>
+                                                <th>{{ $angkaKoli($pengeluaran_barangs->getCollection()->sum('jumlah_koli')) }}</th>
+                                                <td colspan="3"></td>
+                                            </tr>
+                                        @endif
+                                        <tr>
+                                            <th colspan="4" class="text-right">
+                                                Total jumlah koli
+                                                @if ($lebihDariSatuHalaman)
+                                                    <span class="font-weight-normal">(semua {{ $angkaKoli($pengeluaran_barangs->total()) }} data)</span>
+                                                @endif
+                                            </th>
+                                            <th>{{ $angkaKoli($totalKoli) }}</th>
+                                            <td colspan="3"></td>
+                                        </tr>
+                                    </tfoot>
+                                @endif
                             </table>
                         </div>
 
@@ -431,6 +456,17 @@
             #editKoliModal .modal-footer .mr-1 {
                 margin-right: 0 !important;
             }
+        }
+
+        /* Baris total koli di bawah tabel, senada dengan judul tabel. */
+        .tfoot-koli th,
+        .tfoot-koli td {
+            background: #f4f6f9;
+        }
+
+        .tfoot-koli tr:last-child th,
+        .tfoot-koli tr:last-child td {
+            border-top: 2px solid #dee2e6;
         }
     </style>
 @endpush

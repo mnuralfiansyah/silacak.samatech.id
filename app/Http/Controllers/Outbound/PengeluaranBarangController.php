@@ -49,9 +49,11 @@ class PengeluaranBarangController extends Controller
     {
         $perPage = (int) $request->get('per_page', 10);
         $query = $this->buildIndexQuery($request);
+        // Total koli semua sorting yang lolos filter, bukan hanya halaman ini.
+        $totalKoli = (int) (clone $query)->reorder()->sum('pengeluarans.jumlah_koli');
 
         $pengeluaran_barangs = $query->paginate($perPage)->withQueryString();
-        return view('outbound.pengeluaran_barangs.index', compact('pengeluaran_barangs'));
+        return view('outbound.pengeluaran_barangs.index', compact('pengeluaran_barangs', 'totalKoli'));
     }
 
     public function export(Request $request)

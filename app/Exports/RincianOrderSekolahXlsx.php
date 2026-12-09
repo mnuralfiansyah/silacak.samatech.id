@@ -24,6 +24,8 @@ use OpenSpout\Writer\XLSX\Options\PageSetup;
 use OpenSpout\Writer\XLSX\Options\PaperSize;
 use OpenSpout\Writer\XLSX\Properties;
 use OpenSpout\Writer\XLSX\Writer;
+use RuntimeException;
+use ZipArchive;
 
 /**
  * File Excel rincian barang order sekolah dari RincianOrderSekolahService.
@@ -116,7 +118,7 @@ final class RincianOrderSekolahXlsx
         $nama = $this->bersihkanNamaSheet(RincianOrderSekolahService::singkatSekolah($data['sekolah']));
         $writer->getCurrentSheet()->setName($nama === '' ? 'Kategori' : $nama);
         $this->tulisKategori($writer, $data, $kategori);
-        $writer->close();
+        $this->tutup($writer, $path);
     }
 
     /**
@@ -128,7 +130,7 @@ final class RincianOrderSekolahXlsx
         $nama = $this->bersihkanNamaSheet(RincianOrderSekolahService::singkatSekolah($data['sekolah']));
         $writer->getCurrentSheet()->setName($nama === '' ? 'Rincian' : $nama);
         $this->tulisSekolah($writer, $data, false);
-        $writer->close();
+        $this->tutup($writer, $path);
     }
 
     /**
@@ -150,7 +152,7 @@ final class RincianOrderSekolahXlsx
             $this->tulisSekolah($writer, $data, true);
         }
 
-        $writer->close();
+        $this->tutup($writer, $path);
     }
 
     /**
@@ -194,6 +196,62 @@ final class RincianOrderSekolahXlsx
         $writer->openToFile($path);
 
         return $writer;
+    }
+
+    /**
+     * Tutup file, lalu rapikan urutan XML tiap sheet.
+     *
+     * OpenSpout (sampai v5.15.4) menulis <hyperlinks> sesudah <pageMargins> dan <pageSetup>,
+     * padahal skema worksheet mewajibkan sebelumnya. LibreOffice dan reader OpenSpout tidak
+     * mempermasalahkannya, tapi Microsoft Excel menganggap filenya rusak ("We found a problem
+     * with some content"). Karena itu blok hyperlinks dipindah ke depan pengaturan halaman.
+     */
+    private function tutup(Writer $writer, string $path): void
+    {
+        $writer->close();
+
+        $zip = new ZipArchive();
+        if ($zip->open($path) !== true) {
+            throw new RuntimeException('File Excel tidak bisa dibuka untuk dirapikan: ' . $path);
+        }
+        $dirapikan = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $nama = (string) $zip->getNameIndex($i);
+            if (preg_match('#^xl/worksheets/sheet\d+\.xml$#', $nama)) {
+                $xml = (string) $zip->getFromIndex($i);
+                $rapi = self::hyperlinkSebelumPengaturanHalaman($xml);
+                if ($rapi !== $xml) {
+                    $dirapikan[$nama] = $rapi;
+                }
+            }
+        }
+        foreach ($dirapikan as $nama => $xml) {
+            $zip->addFromString($nama, $xml, ZipArchive::FL_OVERWRITE);
+        }
+        $zip->close();
+    }
+
+    /**
+     * Pindahkan <hyperlinks>...</hyperlinks> ke depan elemen pengaturan halaman pertama
+     * (printOptions, pageMargins, pageSetup, headerFooter) bila letaknya sesudahnya.
+     * Isi sel selalu di-escape, jadi tag ini hanya mungkin berupa elemen sungguhan.
+     */
+    private static function hyperlinkSebelumPengaturanHalaman(string $xml): string
+    {
+        $awal = strpos($xml, '<hyperlinks>');
+        $akhir = $awal === false ? false : strpos($xml, '</hyperlinks>', $awal);
+        if ($akhir === false
+            || ! preg_match('#<(?:printOptions|pageMargins|pageSetup|headerFooter)[\s/>]#', $xml, $m, PREG_OFFSET_CAPTURE)
+            || $m[0][1] > $awal) {
+            return $xml;
+        }
+        $sisip = $m[0][1];
+        $akhir += strlen('</hyperlinks>');
+
+        return substr($xml, 0, $sisip)
+            . substr($xml, $awal, $akhir - $awal)
+            . substr($xml, $sisip, $awal - $sisip)
+            . substr($xml, $akhir);
     }
 
     private function tulisSekolah(Writer $writer, array $d, bool $tautanRingkasan): void

@@ -548,6 +548,7 @@ class RincianOrderSekolahTest extends TestCase
         $response->assertOk();
         $this->assertStringContainsString('spreadsheetml', $response->headers->get('Content-Type'));
         $path = $response->baseResponse->getFile()->getPathname();
+        $this->assertUrutanSheetSesuaiSkema($path);
 
         $reader = new Reader();
         $reader->open($path);
@@ -561,6 +562,49 @@ class RincianOrderSekolahTest extends TestCase
         @unlink($path);
 
         return $sheets;
+    }
+
+    /**
+     * Microsoft Excel menolak file ("We found a problem with some content") bila elemen di
+     * <worksheet> tidak mengikuti urutan skema, walau reader OpenSpout dan LibreOffice tetap
+     * bisa membacanya. Contoh: OpenSpout menulis <hyperlinks> sesudah <pageMargins>.
+     */
+    private function assertUrutanSheetSesuaiSkema(string $path): void
+    {
+        $urutan = array_flip([
+            'sheetPr', 'dimension', 'sheetViews', 'sheetFormatPr', 'cols', 'sheetData', 'sheetCalcPr',
+            'sheetProtection', 'protectedRanges', 'scenarios', 'autoFilter', 'sortState', 'dataConsolidate',
+            'customSheetViews', 'mergeCells', 'phoneticPr', 'conditionalFormatting', 'dataValidations',
+            'hyperlinks', 'printOptions', 'pageMargins', 'pageSetup', 'headerFooter', 'rowBreaks', 'colBreaks',
+            'customProperties', 'cellWatches', 'ignoredErrors', 'smartTags', 'drawing', 'legacyDrawing',
+            'legacyDrawingHF', 'drawingHF', 'picture', 'oleObjects', 'controls', 'webPublishItems', 'tableParts',
+            'extLst',
+        ]);
+
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path));
+        $jumlahSheet = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $nama = (string) $zip->getNameIndex($i);
+            if (! preg_match('#^xl/worksheets/sheet\d+\.xml$#', $nama)) {
+                continue;
+            }
+            $dom = new \DOMDocument();
+            $this->assertTrue($dom->loadXML((string) $zip->getFromIndex($i)), $nama);
+            $elemen = [];
+            foreach ($dom->documentElement->childNodes as $node) {
+                if ($node instanceof \DOMElement) {
+                    $this->assertArrayHasKey($node->localName, $urutan, $nama);
+                    $elemen[] = $node->localName;
+                }
+            }
+            $sesuaiSkema = $elemen;
+            usort($sesuaiSkema, fn (string $a, string $b) => $urutan[$a] <=> $urutan[$b]);
+            $this->assertSame($sesuaiSkema, $elemen, 'Urutan elemen ' . $nama);
+            $jumlahSheet++;
+        }
+        $zip->close();
+        $this->assertGreaterThan(0, $jumlahSheet);
     }
 
     private function barisBarang(array $baris, string $nama): array
