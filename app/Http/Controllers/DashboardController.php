@@ -11,10 +11,14 @@ use App\Models\Proyek;
 use App\Services\LaporanSortingService;
 use App\Services\RingkasanOrderSekolahService;
 use App\Support\ProyekAktif;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class DashboardController extends Controller
 {
+    private const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
     public function index(
         RingkasanOrderSekolahService $ringkasanOrder,
         CustomerOrderReportStatusService $statusLaporan,
@@ -29,6 +33,15 @@ class DashboardController extends Controller
         }
 
         $ringkasanOrder->tandaiOrderDiterima();
+
+        // Superadmin di mode Semua Proyek: dashboard hanya berisi kartu per proyek. Kartu status
+        // dan Progres Sorting tampil setelah memilih satu proyek, jadi totalnya tidak dihitung di sini.
+        if (ProyekAktif::modeSemuaProyek()) {
+            return view('dashboard.index', [
+                'kartuProyek' => $this->kartuProyek($statusLaporan, $laporanSorting),
+            ]);
+        }
+
         $orders = $this->applyPenyediaScope(CustomerOrder::query());
         $klasifikasi = $statusLaporan->klasifikasi(clone $orders);
 
@@ -38,20 +51,15 @@ class DashboardController extends Controller
             ->distinct()
             ->count('customer_id');
 
-        // Superadmin di mode Semua Proyek: kartu di atas adalah total, ditambah ringkasan per proyek.
-        $ringkasanProyek = ProyekAktif::modeSemuaProyek()
-            ? $this->ringkasanPerProyek($statusLaporan, $laporanSorting)
-            : null;
-
         return view('dashboard.index', [
-            'ringkasanProyek' => $ringkasanProyek,
+            'kartuProyek' => null,
             'ringkasan' => $klasifikasi['ringkasan'],
             'siswaPerStatus' => $klasifikasi['siswaPerStatus'],
             'kartuBast' => [
                 'angka' => $sekolahBast,
                 'url' => MenuHelper::can('view.basts') ? route('basts.index') : null,
             ],
-            // Order yang sama dengan kartu di atas: proyek aktif, atau semua proyek di mode Semua Proyek.
+            // Order yang sama dengan kartu status di atasnya: milik proyek aktif.
             'progresSorting' => $this->progresSorting($laporanSorting, clone $orders, $klasifikasi['ringkasan']),
         ]);
     }
@@ -72,19 +80,28 @@ class DashboardController extends Controller
     }
 
     /**
-     * Ringkasan status order, BAST, dan progres sorting untuk setiap proyek.
+     * Kartu per proyek untuk superadmin di mode Semua Proyek: tahap proyek (warna kepala kartu),
+     * angka order, BAST, dan progres sorting. Urut Berjalan, Belum jalan, Selesai, Arsip, lalu kode.
      *
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     * @return Collection<int, array<string, mixed>>
      */
-    private function ringkasanPerProyek(CustomerOrderReportStatusService $statusLaporan, LaporanSortingService $laporanSorting)
+    private function kartuProyek(CustomerOrderReportStatusService $statusLaporan, LaporanSortingService $laporanSorting): Collection
     {
-        return Proyek::query()
-            ->orderByRaw("case when status = 'aktif' then 0 else 1 end")
-            ->orderBy('kode')
-            ->get()
-            ->map(function (Proyek $proyek) use ($statusLaporan, $laporanSorting) {
+        $proyeks = Proyek::query()->withCount('users')->orderBy('kode')->get();
+
+        // Nama tampil yang sama di beberapa proyek: kartunya diberi tanda supaya tidak salah masuk.
+        $kunciNama = fn (Proyek $proyek): string => mb_strtolower(trim($proyek->namaTampil()));
+        $perNama = $proyeks->groupBy($kunciNama);
+        $urutan = array_flip(array_keys(Proyek::STATUS_KARTU));
+        $hariIni = now(env('TIMEZONE_WAKTU', 'Asia/Jakarta'))->toDateString();
+
+        return $proyeks
+            ->map(function (Proyek $proyek) use ($statusLaporan, $laporanSorting, $perNama, $kunciNama, $hariIni) {
                 $orders = fn () => CustomerOrder::query()->where('customer_orders.proyek_id', $proyek->id);
                 $klasifikasi = $statusLaporan->klasifikasi($orders());
+                $ringkasan = $klasifikasi['ringkasan'];
+                $sorting = $this->progresSorting($laporanSorting, $orders(), $ringkasan);
+                $status = $proyek->statusKartu((int) $sorting['sudah']);
 
                 $sekolahBast = BastCustomer::query()
                     ->whereIn('bast_id', Bast::query()->where('proyek_id', $proyek->id)->select('id'))
@@ -93,11 +110,77 @@ class DashboardController extends Controller
 
                 return [
                     'proyek' => $proyek,
-                    'ringkasan' => $klasifikasi['ringkasan'],
+                    'status' => $status,
+                    'alasan' => $this->alasanBelumJalan($proyek, $status, $ringkasan, $hariIni),
+                    'namaSama' => $perNama[$kunciNama($proyek)]
+                        ->reject(fn (Proyek $lain) => $lain->is($proyek))
+                        ->pluck('kode')
+                        ->all(),
+                    'pita' => $this->pitaKartu($proyek, $status, $ringkasan, $hariIni),
+                    'mulai' => $this->tanggalPendek($proyek->tanggal_mulai),
+                    'ringkasan' => $ringkasan,
                     'siswa' => $klasifikasi['siswaPerStatus'],
                     'bast' => $sekolahBast,
-                    'sorting' => $this->progresSorting($laporanSorting, $orders(), $klasifikasi['ringkasan']),
+                    'sorting' => $sorting,
                 ];
-            });
+            })
+            ->sortBy(fn (array $kartu) => $urutan[$kartu['status']])
+            ->values();
+    }
+
+    /** Kalimat di kepala kartu yang menjelaskan kenapa proyek Aktif masih Belum jalan. */
+    private function alasanBelumJalan(Proyek $proyek, string $status, array $ringkasan, string $hariIni): ?string
+    {
+        if ($status !== 'belum_jalan') {
+            return null;
+        }
+
+        if ($proyek->tanggal_mulai !== null && $proyek->tanggal_mulai->toDateString() > $hariIni) {
+            return 'Dimulai ' . $this->tanggalPendek($proyek->tanggal_mulai);
+        }
+
+        $sekolah = (int) $ringkasan['jumlah_sekolah'];
+
+        return $sekolah > 0
+            ? 'Order ' . number_format($sekolah, 0, ',', '.') . ' sekolah sudah masuk, sortir belum mulai'
+            : null;
+    }
+
+    /**
+     * Saran untuk superadmin di kartu proyek yang masih Aktif. Hanya saran: status proyek
+     * tidak berubah sendiri, diubah lewat Edit proyek.
+     *
+     * @return list<array{jenis: string, teks: string}>
+     */
+    private function pitaKartu(Proyek $proyek, string $status, array $ringkasan, string $hariIni): array
+    {
+        if (! in_array($status, ['berjalan', 'belum_jalan'], true)) {
+            return [];
+        }
+
+        $pita = [];
+        $sekolah = (int) $ringkasan['jumlah_sekolah'];
+        $sekolahSelesai = (int) $ringkasan['selesai'] + (int) $ringkasan['selesai_belum_klop'];
+
+        if ($sekolah > 0 && $sekolahSelesai >= $sekolah) {
+            $pita[] = ['jenis' => 'selesai', 'teks' => 'Semua sekolah sudah Selesai. Tandai proyek Selesai?'];
+        }
+
+        if ($proyek->tanggal_selesai !== null && $proyek->tanggal_selesai->toDateString() < $hariIni) {
+            $pita[] = [
+                'jenis' => 'lewat',
+                'teks' => 'Sudah lewat tanggal selesai ' . $this->tanggalPendek($proyek->tanggal_selesai) . ', status masih Aktif.',
+            ];
+        }
+
+        return $pita;
+    }
+
+    /** Tanggal seperti "7 Des 2026". */
+    private function tanggalPendek(?CarbonInterface $tanggal): string
+    {
+        return $tanggal === null
+            ? '-'
+            : $tanggal->day . ' ' . self::BULAN_PENDEK[$tanggal->month - 1] . ' ' . $tanggal->year;
     }
 }

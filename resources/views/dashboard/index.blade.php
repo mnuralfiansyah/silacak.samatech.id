@@ -5,8 +5,12 @@
 
 @push('css')
 <style>
-    @include('reporting.customer_order_report.partials.status_card_styles')
-    @include('dashboard.partials.progres_sorting_styles')
+    @if ($kartuProyek)
+        @include('dashboard.partials.kartu_proyek_styles')
+    @else
+        @include('reporting.customer_order_report.partials.status_card_styles')
+        @include('dashboard.partials.progres_sorting_styles')
+    @endif
 </style>
 @endpush
 
@@ -25,17 +29,13 @@
             @if (session('error'))
                 <div class="alert alert-warning">{{ session('error') }}</div>
             @endif
-            @if ($ringkasanProyek)
-                <div class="alert alert-light border py-2">
-                    <i class="fas fa-layer-group text-success mr-1"></i>
-                    <b>Semua Proyek</b>: kartu di bawah adalah total {{ $ringkasanProyek->count() }} proyek.
-                    Pilih proyek di navbar atau tombol <b>Masuk sebagai</b> untuk membuka Activity dan Master Data.
-                </div>
-            @endif
-            @include('reporting.customer_order_report.partials.status_cards')
-            @include('dashboard.partials.progres_sorting')
-            @if ($ringkasanProyek)
-                @include('dashboard._ringkasan_proyek')
+            {{-- Superadmin di mode Semua Proyek hanya melihat kartu per proyek; kartu status dan
+                 Progres Sorting tampil setelah masuk ke satu proyek. --}}
+            @if ($kartuProyek)
+                @include('dashboard._kartu_proyek')
+            @else
+                @include('reporting.customer_order_report.partials.status_cards')
+                @include('dashboard.partials.progres_sorting')
             @endif
         </div>
     </section>

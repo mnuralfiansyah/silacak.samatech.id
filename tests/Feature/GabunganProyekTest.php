@@ -183,7 +183,7 @@ class GabunganProyekTest extends TestCase
         $this->actingAs($this->superadmin)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Ringkasan per Proyek')
+            ->assertSee('Tambah proyek')
             ->assertSee('SILACAK B');
 
         $this->get(route('proyek.index'))->assertOk()->assertSee('proyek_b');

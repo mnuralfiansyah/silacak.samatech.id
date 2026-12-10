@@ -19,6 +19,17 @@ class Proyek extends Model implements Auditable
     public const STATUS = ['aktif' => 'Aktif', 'selesai' => 'Selesai', 'arsip' => 'Arsip'];
 
     /**
+     * Tahap proyek di kartu dashboard superadmin, urut sesuai tampilan. Belum jalan dan
+     * Berjalan diturunkan dari status Aktif (lihat statusKartu()), jadi tidak disimpan.
+     */
+    public const STATUS_KARTU = [
+        'berjalan' => 'Berjalan',
+        'belum_jalan' => 'Belum jalan',
+        'selesai' => 'Selesai',
+        'arsip' => 'Arsip',
+    ];
+
+    /**
      * Kunci setting sistem (tabel settings) => kolom di tabel proyeks.
      */
     public const KOLOM_SETTING = [
@@ -111,6 +122,31 @@ class Proyek extends Model implements Auditable
     public function namaTampil(): string
     {
         return $this->nama_aplikasi ?: ($this->nama_perusahaan ?: $this->kode);
+    }
+
+    /**
+     * Tahap proyek untuk kartu dashboard. Proyek Aktif masih Belum jalan bila tanggal mulainya
+     * belum tiba atau belum ada barang yang disortir; begitu ada sortir, jadi Berjalan.
+     */
+    public function statusKartu(int $qtyDisortir): string
+    {
+        if (in_array($this->status, ['selesai', 'arsip'], true)) {
+            return $this->status;
+        }
+
+        // Tanggal hari ini di WIB, sama seperti tanggal lain di aplikasi (app.timezone = UTC).
+        $hariIni = now(env('TIMEZONE_WAKTU', 'Asia/Jakarta'))->toDateString();
+        $belumMulai = $this->tanggal_mulai !== null && $this->tanggal_mulai->toDateString() > $hariIni;
+
+        return $belumMulai || $qtyDisortir <= 0 ? 'belum_jalan' : 'berjalan';
+    }
+
+    /** Pengganti logo di kartu: kode sampai 5 huruf ditulis utuh, lebih panjang diambil 3 huruf. */
+    public function inisial(): string
+    {
+        $kode = mb_strtoupper(trim((string) ($this->kode ?: $this->namaTampil())));
+
+        return mb_strlen($kode) <= 5 ? $kode : mb_substr($kode, 0, 3);
     }
 
     /** Folder unggahan logo di disk public. */

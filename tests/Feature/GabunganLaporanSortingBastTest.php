@@ -112,22 +112,20 @@ class GabunganLaporanSortingBastTest extends TestCase
             ->assertDontSee('Ringkasan per Proyek');
     }
 
-    public function test_dashboard_semua_proyek_total_dan_progres_sorting_per_proyek_tanpa_tautan_laporan(): void
+    public function test_dashboard_semua_proyek_kartu_per_proyek_tanpa_panel_dan_tautan_laporan(): void
     {
         $dashboard = $this->actingAs($this->superadmin)->get(route('dashboard'))->assertOk();
 
-        // Panel = total semua proyek, sama seperti kartu status di atasnya.
-        $progres = $dashboard->viewData('progresSorting');
-        $this->assertSame([18, 10, 8], [$progres['order'], $progres['sudah'], $progres['sisa']]);
-        $this->assertSame(['lengkap' => 1, 'semua' => 2], $progres['sekolah']);
-        $dashboard->assertSee('semua sekolah di semua proyek')
-            ->assertSee('Ringkasan per Proyek')
-            ->assertSee('Tersortir')
-            // Laporan Sorting milik satu proyek, jadi tautannya disembunyikan di mode ini.
+        // Mode Semua Proyek hanya berisi kartu per proyek: tanpa panel Progres Sorting total, dan
+        // tanpa tautan Laporan Sorting yang milik satu proyek.
+        $dashboard->assertViewMissing('progresSorting')
+            ->assertDontSee('panel-progres', false)
+            ->assertDontSee('Ringkasan per Proyek')
             ->assertDontSee('href="' . route('laporan_sorting.kategori') . '"', false)
             ->assertDontSee('href="' . route('laporan_sorting.sekolah') . '"', false);
 
-        $perProyek = $dashboard->viewData('ringkasanProyek')->keyBy(fn ($baris) => $baris['proyek']->kode);
+        $perProyek = $dashboard->viewData('kartuProyek')->keyBy(fn ($kartu) => $kartu['proyek']->kode);
+        $this->assertSame(['berjalan', 'belum_jalan'], [$perProyek['alfa']['status'], $perProyek['beta']['status']]);
         $this->assertSame([10, 10, 0], [$perProyek['alfa']['sorting']['order'], $perProyek['alfa']['sorting']['sudah'], $perProyek['alfa']['sorting']['sisa']]);
         $this->assertSame([8, 0, 8], [$perProyek['beta']['sorting']['order'], $perProyek['beta']['sorting']['sudah'], $perProyek['beta']['sorting']['sisa']]);
         $this->assertSame(['lengkap' => 0, 'semua' => 1], $perProyek['beta']['sorting']['sekolah']);
