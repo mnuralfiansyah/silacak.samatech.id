@@ -250,7 +250,7 @@ class RincianOrderSekolahService
             })
             ->whereIn('co.id', $ids)
             ->whereNull('co.deleted_at')
-            ->get(['co.id', 'co.nomor', 'co.tanggal', 'co.nama_customer', 'co.jumlah_siswa', 'c.nama_customer as nama_sekolah', 'k.nama_kota', 'kc.nama_kecamatan'])
+            ->get(['co.id', 'co.proyek_id', 'co.nomor', 'co.tanggal', 'co.nama_customer', 'co.jumlah_siswa', 'c.nama_customer as nama_sekolah', 'k.nama_kota', 'kc.nama_kecamatan'])
             ->keyBy('id');
 
         $qty = [];
@@ -294,7 +294,7 @@ class RincianOrderSekolahService
         }
 
         $nama = $this->namaBarang($qty);
-        $labelStatus = CustomerOrderReportStatusService::LABEL;
+        $proyekRakitan = \App\Models\Proyek::idRakitan();
         $hasil = [];
         foreach ($ids as $id) {
             $order = $header->get($id);
@@ -315,6 +315,9 @@ class RincianOrderSekolahService
             }
 
             $status = $statusPerOrder[$id] ?? RingkasanOrderSekolahService::MENUNGGU_SORTING;
+            // Label mengikuti tipe proyek ordernya: standar (srg) atau rakitan (kubar).
+            $rakitan = $order->proyek_id !== null && in_array((int) $order->proyek_id, $proyekRakitan, true);
+            $labelStatus = CustomerOrderReportStatusService::label($rakitan);
             $sjOrder = $suratJalan[$id] ?? [];
             $namaOrder = trim((string) $order->nama_customer);
             $hasil[$id] = [
@@ -327,6 +330,7 @@ class RincianOrderSekolahService
                 'jumlah_siswa' => (int) $order->jumlah_siswa,
                 'status' => $status,
                 'status_label' => $labelStatus[$status] ?? $status,
+                'rakitan' => $rakitan,
                 'surat_jalan' => ['jumlah' => count($sjOrder), 'diterima' => count(array_filter($sjOrder))],
                 'barang' => $barang,
                 'total' => $total,

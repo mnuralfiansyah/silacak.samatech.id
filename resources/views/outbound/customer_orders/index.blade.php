@@ -239,7 +239,9 @@
                     {{-- Status alur Order --}}
                     <td class="text-center">
                       <span class="badge {{ $co->status_order_badge }}">
-                        @if($co->status_order === 'selesai')
+                        @if($co->isRakitan())
+                          <i class="fas {{ \App\Services\StatusOrderRakitanService::IKON[$co->status_order] }}"></i>
+                        @elseif($co->status_order === 'selesai')
                           <i class="fas fa-check-circle"></i>
                         @elseif($co->status_order === 'proses_kirim')
                           <i class="fas fa-truck"></i>
@@ -298,7 +300,8 @@
                           @endcan
 
                           @can('edit.customer_orders')
-                            @if($co->status_order === 'proses_kirim')
+                            {{-- Proyek rakitan selesai lewat validasi berita acara, bukan form ini. --}}
+                            @if(! $co->isRakitan() && $co->status_order === 'proses_kirim')
                               <div class="dropdown-divider"></div>
                               <a class="dropdown-item" href="{{ route('customer_orders.show', $co->id) }}#form-penyelesaian-order">
                                 <i class="fas fa-flag-checkered text-success"></i> Selesaikan Order

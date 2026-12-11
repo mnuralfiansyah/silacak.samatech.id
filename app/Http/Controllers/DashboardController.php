@@ -10,6 +10,7 @@ use App\Services\CustomerOrderReportStatusService;
 use App\Models\Proyek;
 use App\Services\LaporanSortingService;
 use App\Services\RingkasanOrderSekolahService;
+use App\Services\StatusOrderRakitanService;
 use App\Support\ProyekAktif;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,7 +23,8 @@ class DashboardController extends Controller
     public function index(
         RingkasanOrderSekolahService $ringkasanOrder,
         CustomerOrderReportStatusService $statusLaporan,
-        LaporanSortingService $laporanSorting
+        LaporanSortingService $laporanSorting,
+        StatusOrderRakitanService $statusRakitan
     ) {
         if (auth()->user()->isSchoolUser()) {
             return redirect()->route('verifikasi_sekolah.index');
@@ -38,7 +40,21 @@ class DashboardController extends Controller
         // dan Progres Sorting tampil setelah memilih satu proyek, jadi totalnya tidak dihitung di sini.
         if (ProyekAktif::modeSemuaProyek()) {
             return view('dashboard.index', [
-                'kartuProyek' => $this->kartuProyek($statusLaporan, $laporanSorting),
+                'kartuProyek' => $this->kartuProyek($statusLaporan, $laporanSorting, $statusRakitan),
+            ]);
+        }
+
+        // Proyek rakitan (kubar): Progres Pengiriman menggantikan Progres Sorting.
+        if (ProyekAktif::rakitan()) {
+            $orders = $this->applyPenyediaScope(CustomerOrder::query());
+            $klasifikasi = $statusLaporan->klasifikasi(clone $orders);
+
+            return view('dashboard.index', [
+                'kartuProyek' => null,
+                'ringkasan' => $klasifikasi['ringkasan'],
+                'siswaPerStatus' => $klasifikasi['siswaPerStatus'],
+                'kartuBast' => $this->kartuBast(),
+                'progresPengiriman' => $statusRakitan->progresPengiriman(clone $orders),
             ]);
         }
 
@@ -64,6 +80,18 @@ class DashboardController extends Controller
         ]);
     }
 
+    /** Kartu BAST proyek rakitan; sama dengan kartu BAST proyek standar di index(). */
+    private function kartuBast(): array
+    {
+        return [
+            'angka' => BastCustomer::query()
+                ->whereIn('bast_id', $this->applyPenyediaScope(Bast::query())->select('id'))
+                ->distinct()
+                ->count('customer_id'),
+            'url' => MenuHelper::can('view.basts') ? route('basts.index') : null,
+        ];
+    }
+
     /**
      * Angka panel Progres Sorting. Qty sama persis dengan baris Total di Laporan Sorting,
      * karena dihitung oleh service yang sama.
@@ -85,8 +113,11 @@ class DashboardController extends Controller
      *
      * @return Collection<int, array<string, mixed>>
      */
-    private function kartuProyek(CustomerOrderReportStatusService $statusLaporan, LaporanSortingService $laporanSorting): Collection
-    {
+    private function kartuProyek(
+        CustomerOrderReportStatusService $statusLaporan,
+        LaporanSortingService $laporanSorting,
+        StatusOrderRakitanService $statusRakitan
+    ): Collection {
         $proyeks = Proyek::query()->withCount('users')->orderBy('kode')->get();
 
         // Nama tampil yang sama di beberapa proyek: kartunya diberi tanda supaya tidak salah masuk.
@@ -96,12 +127,22 @@ class DashboardController extends Controller
         $hariIni = now(env('TIMEZONE_WAKTU', 'Asia/Jakarta'))->toDateString();
 
         return $proyeks
-            ->map(function (Proyek $proyek) use ($statusLaporan, $laporanSorting, $perNama, $kunciNama, $hariIni) {
+            ->map(function (Proyek $proyek) use ($statusLaporan, $laporanSorting, $statusRakitan, $perNama, $kunciNama, $hariIni) {
                 $orders = fn () => CustomerOrder::query()->where('customer_orders.proyek_id', $proyek->id);
                 $klasifikasi = $statusLaporan->klasifikasi($orders());
                 $ringkasan = $klasifikasi['ringkasan'];
-                $sorting = $this->progresSorting($laporanSorting, $orders(), $ringkasan);
-                $status = $proyek->statusKartu((int) $sorting['sudah']);
+                $rakitan = $proyek->isRakitan();
+                if ($rakitan) {
+                    // Rakitan: progres dan tanda Berjalan dari pengiriman (surat jalan terverifikasi).
+                    // Order Selesai lewat berita acara tanpa surat jalan juga berarti proyek berjalan.
+                    $sorting = null;
+                    $pengiriman = $statusRakitan->progresPengiriman($orders());
+                    $status = $proyek->statusKartu((int) $pengiriman['sudah'] + (int) $ringkasan['selesai']);
+                } else {
+                    $pengiriman = null;
+                    $sorting = $this->progresSorting($laporanSorting, $orders(), $ringkasan);
+                    $status = $proyek->statusKartu((int) $sorting['sudah']);
+                }
 
                 $sekolahBast = BastCustomer::query()
                     ->whereIn('bast_id', Bast::query()->where('proyek_id', $proyek->id)->select('id'))
@@ -111,7 +152,7 @@ class DashboardController extends Controller
                 return [
                     'proyek' => $proyek,
                     'status' => $status,
-                    'alasan' => $this->alasanBelumJalan($proyek, $status, $ringkasan, $hariIni),
+                    'alasan' => $this->alasanBelumJalan($proyek, $status, $ringkasan, $hariIni, $rakitan),
                     'namaSama' => $perNama[$kunciNama($proyek)]
                         ->reject(fn (Proyek $lain) => $lain->is($proyek))
                         ->pluck('kode')
@@ -121,7 +162,10 @@ class DashboardController extends Controller
                     'ringkasan' => $ringkasan,
                     'siswa' => $klasifikasi['siswaPerStatus'],
                     'bast' => $sekolahBast,
+                    'rakitan' => $rakitan,
+                    // Proyek standar: progres sorting; proyek rakitan: progres pengiriman.
                     'sorting' => $sorting,
+                    'pengiriman' => $pengiriman,
                 ];
             })
             ->sortBy(fn (array $kartu) => $urutan[$kartu['status']])
@@ -129,7 +173,7 @@ class DashboardController extends Controller
     }
 
     /** Kalimat di kepala kartu yang menjelaskan kenapa proyek Aktif masih Belum jalan. */
-    private function alasanBelumJalan(Proyek $proyek, string $status, array $ringkasan, string $hariIni): ?string
+    private function alasanBelumJalan(Proyek $proyek, string $status, array $ringkasan, string $hariIni, bool $rakitan = false): ?string
     {
         if ($status !== 'belum_jalan') {
             return null;
@@ -142,7 +186,7 @@ class DashboardController extends Controller
         $sekolah = (int) $ringkasan['jumlah_sekolah'];
 
         return $sekolah > 0
-            ? 'Order ' . number_format($sekolah, 0, ',', '.') . ' sekolah sudah masuk, sortir belum mulai'
+            ? 'Order ' . number_format($sekolah, 0, ',', '.') . ' sekolah sudah masuk, ' . ($rakitan ? 'pengiriman' : 'sortir') . ' belum mulai'
             : null;
     }
 

@@ -20,6 +20,7 @@ use App\Services\LaporanSortingService;
 use App\Services\RincianOrderSekolahService;
 use App\Services\RingkasanOrderSekolahService;
 use App\Support\KelompokBarang;
+use App\Support\ProyekAktif;
 use DateTime;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -65,11 +66,17 @@ class CustomerOrderReportController extends Controller
             'url' => MenuHelper::can('view.basts') ? route('basts.index') : null,
         ];
         $ringkasanKota = $filter['kota_id'] === 0 ? $this->ringkasanKota($statusPerOrder) : [];
-        $periksaQty = $this->ringkasanOrder->periksaQty($orders->getCollection()->pluck('id'));
-        // Rincian barang hanya untuk order selesai yang belum klop.
-        $rincianBarang = $this->ringkasanOrder->rincianBarang(
-            collect($periksaQty)->reject(fn (array $hasil) => $hasil['klop'])->keys()
-        );
+        if (ProyekAktif::rakitan()) {
+            // Rakitan: Selesai = berita acara divalidasi, tidak ada pemeriksaan qty klop.
+            $periksaQty = [];
+            $rincianBarang = [];
+        } else {
+            $periksaQty = $this->ringkasanOrder->periksaQty($orders->getCollection()->pluck('id'));
+            // Rincian barang hanya untuk order selesai yang belum klop.
+            $rincianBarang = $this->ringkasanOrder->rincianBarang(
+                collect($periksaQty)->reject(fn (array $hasil) => $hasil['klop'])->keys()
+            );
+        }
 
         // Pilihan kabupaten/kota hanya yang punya sekolah dengan order.
         $kotas = Kota::query()
@@ -154,7 +161,7 @@ class CustomerOrderReportController extends Controller
         $query = $this->buildReportQuery($request, $filter, $klasifikasi['ids']);
 
         return Excel::download(
-            new CustomerOrderReportExport($query, $klasifikasi['status']),
+            new CustomerOrderReportExport($query, $klasifikasi['status'], CustomerOrderReportStatusService::labelProyekAktif()),
             'laporan_order_customer.xlsx'
         );
     }
@@ -306,7 +313,7 @@ class CustomerOrderReportController extends Controller
             $bagian[] = 'tanggal ' . $tanggal($filter['tanggal_from']) . ' s/d ' . $tanggal($filter['tanggal_to']);
         }
         $bagian[] = $filter['status'] !== ''
-            ? 'status ' . (CustomerOrderReportStatusService::LABEL[$filter['status']] ?? RingkasanOrderSekolahService::STATUS[$filter['status']])
+            ? 'status ' . (CustomerOrderReportStatusService::labelProyekAktif()[$filter['status']] ?? RingkasanOrderSekolahService::STATUS[$filter['status']])
             : 'semua status';
 
         return 'Filter: ' . implode(', ', $bagian);
@@ -380,6 +387,10 @@ class CustomerOrderReportController extends Controller
             return $hasil && $hasil->format('Y-m-d') === $nilai ? $nilai : '';
         };
         $status = $teks('status');
+        // Proyek rakitan tidak punya subfilter Selesai klop/belum klop.
+        if (ProyekAktif::rakitan() && in_array($status, [RingkasanOrderSekolahService::SELESAI_KLOP, RingkasanOrderSekolahService::SELESAI_BELUM_KLOP], true)) {
+            $status = '';
+        }
         $perPage = strtolower($teks('per_page'));
 
         return [

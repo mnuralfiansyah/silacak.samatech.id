@@ -46,7 +46,9 @@
     <td class="text-right">{{ number_format($pending) }}</td>
     <td class="text-center">
         <span class="badge {{ $statusBadge }}">
-            @if ($statusLaporan === 'selesai')
+            @if ($rakitan ?? false)
+                <i class="fas {{ \App\Services\StatusOrderRakitanService::IKON[$statusLaporan] }}"></i>
+            @elseif ($statusLaporan === 'selesai')
                 <i class="fas fa-check-circle"></i>
             @elseif($statusLaporan === 'proses_kirim')
                 <i class="fas fa-truck"></i>

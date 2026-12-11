@@ -35,7 +35,12 @@
                 @include('dashboard._kartu_proyek')
             @else
                 @include('reporting.customer_order_report.partials.status_cards')
-                @include('dashboard.partials.progres_sorting')
+                {{-- Proyek rakitan (kubar) memakai Progres Pengiriman, proyek standar Progres Sorting. --}}
+                @isset($progresPengiriman)
+                    @include('dashboard.partials.progres_pengiriman')
+                @else
+                    @include('dashboard.partials.progres_sorting')
+                @endisset
             @endif
         </div>
     </section>

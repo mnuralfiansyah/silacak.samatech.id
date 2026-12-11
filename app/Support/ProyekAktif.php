@@ -105,6 +105,16 @@ class ProyekAktif
     {
         app()->forgetInstance('proyek.jumlah');
         app()->forgetInstance('proyek.satu');
+        app()->forgetInstance('proyek.rakitan');
+    }
+
+    /**
+     * Proyek yang sedang dibuka bertipe rakitan (Proyek::TIPE_RAKITAN): label status order dan
+     * panel progres di halaman ini mengikuti alur rakitan. Mode Semua Proyek = bukan rakitan.
+     */
+    public static function rakitan(): bool
+    {
+        return static::proyekIdentitas()?->isRakitan() ?? false;
     }
 
     private static function satuSatunyaProyekId(): ?int

@@ -21,6 +21,9 @@ class CustomerOrder extends Model implements Auditable
     use BelongsToPenyedia, HasAudit, HasFactory, SoftDeletes;
     use \OwenIt\Auditing\Auditable;
 
+    /** Status order rakitan yang sudah dihitung; null = belum (lihat getStatusOrderAttribute). */
+    private ?string $statusRakitan = null;
+
     protected $fillable = [
         'penyedia_id',
         'nomor', 'tanggal', 'tanggal_deadline', 'customer_id', 'nama_customer', 'catatan', 'jumlah_qty',
@@ -148,8 +151,28 @@ class CustomerOrder extends Model implements Auditable
         };
     }
 
+    /** Order milik proyek bertipe rakitan (kubar). Order tanpa proyek selalu standar. */
+    public function isRakitan(): bool
+    {
+        return $this->proyek_id !== null
+            && in_array((int) $this->proyek_id, Proyek::idRakitan(), true);
+    }
+
+    /** Status rakitan yang sudah dihitung bersama order lain (StatusOrderRakitanService::isiStatus). */
+    public function pakaiStatusRakitan(string $status): void
+    {
+        $this->statusRakitan = $status;
+    }
+
     public function getStatusOrderAttribute(): string
     {
+        // Proyek rakitan punya aturan sendiri; aturan standar di bawah tidak berubah.
+        if ($this->isRakitan()) {
+            return $this->statusRakitan ??= app(\App\Services\StatusOrderRakitanService::class)
+                ->statusPerOrder([$this->getKey()])[(int) $this->getKey()]
+                ?? \App\Services\RingkasanOrderSekolahService::MENUNGGU_SORTING;
+        }
+
         if ($this->diterima_at !== null) {
             return 'selesai';
         }
@@ -167,6 +190,10 @@ class CustomerOrder extends Model implements Auditable
 
     public function getStatusOrderLabelAttribute(): string
     {
+        if ($this->isRakitan()) {
+            return \App\Services\StatusOrderRakitanService::LABEL[$this->status_order];
+        }
+
         return match ($this->status_order) {
             'sorting' => 'Sorting',
             'proses_kirim' => 'Proses Kirim',

@@ -16,12 +16,14 @@
         'sorting' => 'info',
         default => 'warning',
     };
-    $ikonStatus = match ($data['status']) {
-        'selesai' => 'fa-check-circle',
-        'proses_kirim' => 'fa-truck',
-        'sorting' => 'fa-box-open',
-        default => 'fa-clock',
-    };
+    $ikonStatus = ($data['rakitan'] ?? false)
+        ? \App\Services\StatusOrderRakitanService::IKON[$data['status']]
+        : match ($data['status']) {
+            'selesai' => 'fa-check-circle',
+            'proses_kirim' => 'fa-truck',
+            'sorting' => 'fa-box-open',
+            default => 'fa-clock',
+        };
     // Batang progres bertumpuk tabel kategori: diterima, dalam pengiriman, lalu disortir yang
     // belum dikirim; semua dibatasi qty order per barang. Persen = bagian yang sudah diterima.
     $progres = function (array $a): string {

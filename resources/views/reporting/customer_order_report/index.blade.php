@@ -17,7 +17,9 @@
         'per_page' => $filter['per_page'] === \App\Http\Controllers\Reporting\CustomerOrderReportController::PER_PAGE[0] ? null : $filter['per_page'],
         'status' => $status,
     ]));
-    $labelStatusLaporan = \App\Services\CustomerOrderReportStatusService::LABEL;
+    // Proyek rakitan (kubar): label tahap rakitan dan tanpa pilihan Selesai - Qty Klop.
+    $rakitan = \App\Support\ProyekAktif::rakitan();
+    $labelStatusLaporan = \App\Services\CustomerOrderReportStatusService::label($rakitan);
     $kelompokKota = [
         ['status' => 'menunggu_sorting', 'judul' => $labelStatusLaporan['menunggu_sorting'], 'warna' => 'warning'],
         ['status' => 'sorting', 'judul' => $labelStatusLaporan['sorting'], 'warna' => 'info'],
@@ -115,7 +117,7 @@
                                     <select name="status" class="form-control">
                                         <option value="">Semua Status</option>
                                         @foreach (\App\Services\RingkasanOrderSekolahService::STATUS as $nilai => $label)
-                                            @continue($nilai === 'selesai_belum_klop')
+                                            @continue($nilai === 'selesai_belum_klop' || ($rakitan && $nilai === 'selesai_klop'))
                                             <option value="{{ $nilai }}" @selected($filter['status'] === $nilai)>{{ $labelStatusLaporan[$nilai] ?? $label }}</option>
                                         @endforeach
                                     </select>
@@ -218,6 +220,7 @@
                                         'koli' => $koliPerOrder[$o->id] ?? ['dikirim' => 0, 'diterima' => 0],
                                         'reportStatus' => $statusPerOrder[$o->id],
                                         'statusLabel' => $labelStatusLaporan[$statusPerOrder[$o->id]],
+                                        'rakitan' => $rakitan,
                                         'periksa' => $periksaQty[$o->id] ?? null,
                                         'rincian' => $rincianBarang[$o->id] ?? null,
                                     ])
@@ -246,7 +249,7 @@
                         <h3 class="card-title"><i class="fas fa-map-marker-alt"></i> Rangkuman Kabupaten/Kota per Status</h3>
                     </div>
                     <div class="card-body">
-                        <p class="small text-muted mb-3">Mengikuti pencarian dan tanggal, untuk semua status. Selesai mencakup sekolah dengan qty klop maupun belum klop.</p>
+                        <p class="small text-muted mb-3">Mengikuti pencarian dan tanggal, untuk semua status.@unless ($rakitan) Selesai mencakup sekolah dengan qty klop maupun belum klop.@endunless</p>
                         <div class="row">
                             @foreach ($kelompokKota as $kelompok)
                                 <div class="col-md-6 col-xl-3 mb-3 mb-xl-0">

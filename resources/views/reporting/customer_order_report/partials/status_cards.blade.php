@@ -22,7 +22,9 @@
 
         return number_format($nilai, 1, ',', '.');
     };
-    $label = \App\Services\CustomerOrderReportStatusService::LABEL;
+    // Proyek rakitan (kubar) memakai label dan penjelasan tahap rakitan.
+    $rakitan = $rakitan ?? \App\Support\ProyekAktif::rakitan();
+    $label = \App\Services\CustomerOrderReportStatusService::label($rakitan);
     $statusTerpilih = $filter['status'] ?? '';
     $kartuAktif = in_array($statusTerpilih, ['selesai', 'selesai_klop', 'selesai_belum_klop'], true)
         ? 'selesai' : $statusTerpilih;
@@ -40,6 +42,14 @@
         // Siswa Selesai mencakup order klop dan belum klop, sama seperti jumlah sekolahnya.
         ['status' => 'selesai', 'judul' => 'Selesai (diterima siswa)', 'keterangan' => 'Sudah diterima', 'penjelasan' => 'Total qty sorting sudah sama dengan qty order dan surat jalan sudah diterima sekolah.', 'ikon' => 'fas fa-check-circle', 'warna' => 'warna-selesai', 'sekolah' => (int) $ringkasan['selesai'] + (int) $ringkasan['selesai_belum_klop'], 'siswa' => (int) $siswaPerStatus['selesai']],
     ];
+    if ($rakitan) {
+        $kartuStatus = [
+            ['status' => 'menunggu_sorting', 'judul' => $label['menunggu_sorting'], 'keterangan' => 'Belum dikirim semua', 'penjelasan' => 'Masih ada qty order yang belum masuk surat jalan terverifikasi, termasuk sekolah yang belum dikirim sama sekali.', 'ikon' => 'fas fa-clock', 'warna' => 'warna-menunggu', 'sekolah' => (int) $ringkasan['menunggu_sorting'], 'siswa' => (int) $siswaPerStatus['menunggu_sorting']],
+            ['status' => 'sorting', 'judul' => $label['sorting'], 'keterangan' => 'SJ terverifikasi', 'penjelasan' => 'Semua qty order sudah masuk surat jalan terverifikasi, tapi belum semuanya diterima sekolah.', 'ikon' => 'fas fa-truck', 'warna' => 'warna-sorting', 'sekolah' => (int) $ringkasan['sorting'], 'siswa' => (int) $siswaPerStatus['sorting']],
+            ['status' => 'proses_kirim', 'judul' => $label['proses_kirim'], 'keterangan' => 'SJ sudah diterima', 'penjelasan' => 'Semua qty order sudah diterima sekolah lewat surat jalan, menunggu berita acara divalidasi.', 'ikon' => 'fas fa-school', 'warna' => 'warna-kirim', 'sekolah' => (int) $ringkasan['proses_kirim'], 'siswa' => (int) $siswaPerStatus['proses_kirim']],
+            ['status' => 'selesai', 'judul' => 'Selesai (dirakit)', 'keterangan' => 'Berita acara valid', 'penjelasan' => 'Berita acara yang diunggah sekolah sudah divalidasi admin.', 'ikon' => 'fas fa-check-circle', 'warna' => 'warna-selesai', 'sekolah' => (int) $ringkasan['selesai'] + (int) $ringkasan['selesai_belum_klop'], 'siswa' => (int) $siswaPerStatus['selesai']],
+        ];
+    }
     $kartuSemua = ['status' => null, 'judul' => 'Jumlah Siswa', 'keterangan' => 'Semua status', 'penjelasan' => 'Semua siswa dari sekolah yang lolos pencarian, kabupaten/kota, dan tanggal.', 'ikon' => 'fas fa-users', 'warna' => 'warna-semua', 'sekolah' => (int) $ringkasan['jumlah_sekolah'], 'siswa' => $totalSiswa];
     $canViewReport = auth()->user()->can('view.laporan_order_sekolah');
 @endphp

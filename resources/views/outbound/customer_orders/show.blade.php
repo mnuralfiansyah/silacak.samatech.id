@@ -61,7 +61,8 @@
                                 @endcan
                             @endif
                             @can('edit.customer_orders')
-                                @if ($co->status_order === 'proses_kirim')
+                                {{-- Proyek rakitan selesai lewat validasi berita acara, bukan form ini. --}}
+                                @if (! $co->isRakitan() && $co->status_order === 'proses_kirim')
                                     <a href="#form-penyelesaian-order" class="btn btn-success btn-sm">
                                         <i class="fas fa-flag-checkered"></i> Selesaikan Order
                                     </a>
@@ -103,6 +104,12 @@
                             <span class="badge {{ $co->status_order_badge }} ml-1">
                                 {{ $co->status_order_label }}
                             </span>
+                            @if ($co->isRakitan())
+                                <div class="small text-muted mt-1" data-berita-acara>
+                                    Berita acara: {{ \App\Models\CustomerOrder::BUKTI_TERIMA_STATUSES[$co->status_bukti_terima]['label'] }}.
+                                    Order selesai saat berita acara dari sekolah divalidasi admin di menu Verifikasi Sekolah.
+                                </div>
+                            @endif
                         </div>
 
                         <div class="row mb-3">
@@ -212,7 +219,7 @@
                         </div>
 
                         @can('edit.customer_orders')
-                            @if ($co->status_order === 'proses_kirim')
+                            @if (! $co->isRakitan() && $co->status_order === 'proses_kirim')
                                 <div class="card card-success card-outline mb-4" id="form-penyelesaian-order">
                                     <div class="card-header">
                                         <h3 class="card-title">Penyelesaian Order</h3>
@@ -308,7 +315,7 @@
                             @endif
                         @endcan
 
-                        @if ($co->status_order === 'selesai')
+                        @if (! $co->isRakitan() && $co->status_order === 'selesai')
                             <div class="card card-success card-outline mb-4">
                                 <div class="card-header">
                                     <h3 class="card-title">Detail Penyelesaian Order</h3>

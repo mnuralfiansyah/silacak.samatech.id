@@ -37,22 +37,43 @@ class CustomerOrderController extends Controller
 
     public function index(Request $request)
     {
+        $this->buangParameterArray($request);
+        // per_page minus membuat kueri "offset tanpa limit" (error 500); nol atau minus pakai bawaan.
+        // Tidak ada batas atas: per_page besar lewat URL tetap dipakai untuk melihat semua order.
         $perPage = (int) $request->get('per_page', 10);
+        $perPage = $perPage >= 1 ? $perPage : 10;
         $query = $this->buildIndexQuery($request);
 
         $customer_orders = $query->paginate($perPage)->withQueryString();
+        // Status order proyek rakitan dihitung sekaligus untuk satu halaman, bukan per baris.
+        app(\App\Services\StatusOrderRakitanService::class)->isiStatus($customer_orders->getCollection());
 
         return view('outbound.customer_orders.index', compact('customer_orders'));
     }
 
     public function export(Request $request)
     {
+        $this->buangParameterArray($request);
         $query = $this->buildIndexQuery($request);
 
         return Excel::download(
             new CustomerOrdersExport($query),
             'sekolah_orders.xlsx'
         );
+    }
+
+    /**
+     * Filter daftar order yang diubah tangan jadi array (?search[]=x) dibuang dari request,
+     * supaya query dan view (yang mencetak request('search')) tidak error 500. Nilai teks biasa
+     * tidak berubah.
+     */
+    private function buangParameterArray(Request $request): void
+    {
+        foreach (['search', 'date_from', 'date_to', 'is_verified', 'jenis_sekolah', 'sort_by', 'sort_order', 'per_page', 'page'] as $kunci) {
+            if (is_array($request->query($kunci))) {
+                $request->query->remove($kunci);
+            }
+        }
     }
 
     private function buildIndexQuery(Request $request)
@@ -914,6 +935,12 @@ class CustomerOrderController extends Controller
             $co = $this->applyPenyediaScope(CustomerOrder::query(), $request->user())
                 ->lockForUpdate()
                 ->findOrFail($id);
+
+            if ($co->isRakitan()) {
+                DB::rollBack();
+
+                return back()->with('error', 'Order proyek rakitan selesai saat berita acara dari sekolah divalidasi di menu Verifikasi Sekolah.');
+            }
 
             if ($co->diterima_at !== null) {
                 DB::rollBack();

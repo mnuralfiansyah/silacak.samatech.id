@@ -17,8 +17,22 @@ class CustomerOrderReportStatusService
         RingkasanOrderSekolahService::SELESAI => 'Selesai',
     ];
 
-    public function __construct(private RingkasanOrderSekolahService $ringkasanOrder)
+    public function __construct(
+        private RingkasanOrderSekolahService $ringkasanOrder,
+        private StatusOrderRakitanService $statusRakitan
+    ) {
+    }
+
+    /** Label tahap: alur standar (LABEL) atau alur rakitan (StatusOrderRakitanService::LABEL). */
+    public static function label(bool $rakitan): array
     {
+        return $rakitan ? StatusOrderRakitanService::LABEL : self::LABEL;
+    }
+
+    /** Label tahap untuk proyek yang sedang dibuka. */
+    public static function labelProyekAktif(): array
+    {
+        return self::label(\App\Support\ProyekAktif::rakitan());
     }
 
     /**
@@ -30,11 +44,17 @@ class CustomerOrderReportStatusService
      * (atau qty sortingnya tidak sama dengan order) tetap di Antrian Sorting, apa pun
      * keadaan surat jalan dan penerimaannya.
      *
+     * Order milik proyek bertipe rakitan (kubar) memakai aturan StatusOrderRakitanService
+     * dengan kunci status yang sama; aturan di bawah hanya untuk proyek standar (srg).
+     * Order rakitan yang Selesai selalu dihitung Selesai (tidak ada pemeriksaan klop).
+     *
      * @return array{status: array<int, string>, ids: array<string, list<int>>, ringkasan: array<string, int>, siswaPerStatus: array<string, int>}
      */
     public function klasifikasi(Builder $orders): array
     {
-        $baris = (clone $orders)->get(['customer_orders.id', 'customer_orders.jumlah_qty', 'customer_orders.jumlah_siswa', 'customer_orders.diterima_at']);
+        $baris = (clone $orders)->get(['customer_orders.id', 'customer_orders.proyek_id', 'customer_orders.jumlah_qty', 'customer_orders.jumlah_siswa', 'customer_orders.diterima_at']);
+        $proyekRakitan = \App\Models\Proyek::idRakitan();
+        $selesaiRakitan = [];
         $statusPerOrder = [];
         $ids = array_fill_keys(array_keys(self::LABEL), []);
         $ids[RingkasanOrderSekolahService::SELESAI_KLOP] = [];
@@ -54,6 +74,9 @@ class CustomerOrderReportStatusService
                 ->pluck('customer_order_id')
                 ->mapWithKeys(fn ($id) => [(int) $id => true])
                 ->all();
+            $statusRakitan = $proyekRakitan === [] ? [] : $this->statusRakitan->statusPerOrder(
+                $putaran->filter(fn ($order) => in_array((int) $order->proyek_id, $proyekRakitan, true))->pluck('id')
+            );
 
             foreach ($putaran as $order) {
                 $id = (int) $order->id;
@@ -65,7 +88,12 @@ class CustomerOrderReportStatusService
                 // jika angka header order belum tersinkron.
                 $pengirimanLengkap = $jumlahDikirim >= max($jumlahOrder, (int) $order->jumlah_qty);
 
-                if ($sortingKlop && $pengirimanLengkap && $order->diterima_at !== null) {
+                if (isset($statusRakitan[$id])) {
+                    $status = $statusRakitan[$id];
+                    if ($status === RingkasanOrderSekolahService::SELESAI) {
+                        $selesaiRakitan[] = $id;
+                    }
+                } elseif ($sortingKlop && $pengirimanLengkap && $order->diterima_at !== null) {
                     $status = RingkasanOrderSekolahService::SELESAI;
                 } elseif ($sortingKlop && $pengirimanLengkap && isset($adaSuratJalan[$id])) {
                     $status = RingkasanOrderSekolahService::PROSES_KIRIM;
@@ -84,11 +112,18 @@ class CustomerOrderReportStatusService
         }
 
         // Subfilter selesai memakai pemeriksaan penerimaan yang sudah ada.
-        foreach ($this->ringkasanOrder->periksaQty($ids[RingkasanOrderSekolahService::SELESAI]) as $id => $hasil) {
+        $selesaiStandar = $selesaiRakitan === []
+            ? $ids[RingkasanOrderSekolahService::SELESAI]
+            : array_values(array_diff($ids[RingkasanOrderSekolahService::SELESAI], $selesaiRakitan));
+        foreach ($this->ringkasanOrder->periksaQty($selesaiStandar) as $id => $hasil) {
             $substatus = $hasil['klop']
                 ? RingkasanOrderSekolahService::SELESAI_KLOP
                 : RingkasanOrderSekolahService::SELESAI_BELUM_KLOP;
             $ids[$substatus][] = (int) $id;
+        }
+        // Berita acara rakitan yang sudah divalidasi menjamin kelengkapan barang.
+        foreach ($selesaiRakitan as $id) {
+            $ids[RingkasanOrderSekolahService::SELESAI_KLOP][] = $id;
         }
 
         return [

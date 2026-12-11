@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Traits\HasAudit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -17,6 +18,17 @@ class Proyek extends Model implements Auditable
     use \OwenIt\Auditing\Auditable;
 
     public const STATUS = ['aktif' => 'Aktif', 'selesai' => 'Selesai', 'arsip' => 'Arsip'];
+
+    /**
+     * Tipe proyek menentukan alur status order sekolah. Standar = alur sorting (srg);
+     * Rakitan = barang dirakit di sekolah (kubar), lihat StatusOrderRakitanService.
+     * Diisi lewat migration, tidak lewat form, jadi tidak ada di $fillable.
+     */
+    public const TIPE_STANDAR = 'standar';
+
+    public const TIPE_RAKITAN = 'rakitan';
+
+    public const TIPE = [self::TIPE_STANDAR => 'Standar', self::TIPE_RAKITAN => 'Rakitan'];
 
     /**
      * Tahap proyek di kartu dashboard superadmin, urut sesuai tampilan. Belum jalan dan
@@ -117,6 +129,43 @@ class Proyek extends Model implements Auditable
         $kolom = static::KOLOM_SETTING[$key] ?? null;
 
         return $kolom ? (string) ($this->{$kolom} ?? '') : null;
+    }
+
+    public function isRakitan(): bool
+    {
+        return $this->tipe === self::TIPE_RAKITAN;
+    }
+
+    /**
+     * Id semua proyek bertipe rakitan, dihitung sekali per request (dilupakan saat proyek
+     * disimpan). Dipakai untuk menentukan aturan status setiap order dari proyek_id-nya.
+     *
+     * @return list<int>
+     */
+    public static function idRakitan(): array
+    {
+        $app = app();
+        $kunci = 'proyek.rakitan';
+
+        if (! $app->bound($kunci)) {
+            $app->scoped($kunci, function () {
+                try {
+                    // Dicocokkan lagi di PHP: MySQL tidak membedakan huruf besar dan spasi di
+                    // akhir, sedangkan isRakitan() ketat. Keduanya harus sepakat.
+                    return DB::table('proyeks')
+                        ->where('tipe', self::TIPE_RAKITAN)
+                        ->get(['id', 'tipe'])
+                        ->filter(fn ($proyek) => $proyek->tipe === self::TIPE_RAKITAN)
+                        ->map(fn ($proyek) => (int) $proyek->id)
+                        ->values()
+                        ->all();
+                } catch (\Throwable) {
+                    return []; // kolom tipe belum dimigrasi
+                }
+            });
+        }
+
+        return $app->make($kunci);
     }
 
     public function namaTampil(): string

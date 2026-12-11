@@ -17,9 +17,13 @@ class CustomerOrderReportExport implements FromQuery, WithHeadings, WithMapping,
 
     public string $fileName = 'laporan_order_customer.xlsx';
 
+    /**
+     * @param  array<string, string>  $labelStatus  label tahap proyek (CustomerOrderReportStatusService::label())
+     */
     public function __construct(
         private Builder $query,
-        private array $statusPerOrder
+        private array $statusPerOrder,
+        private array $labelStatus = CustomerOrderReportStatusService::LABEL
     ) {
     }
 
@@ -59,7 +63,7 @@ class CustomerOrderReportExport implements FromQuery, WithHeadings, WithMapping,
             $shipped,
             $received,
             $pending,
-            CustomerOrderReportStatusService::LABEL[$statusLaporan] ?? $order->status_order_label,
+            $this->labelStatus[$statusLaporan] ?? $order->status_order_label,
         ];
     }
 }

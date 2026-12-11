@@ -9,6 +9,13 @@
         \App\Services\RingkasanOrderSekolahService::PROSES_KIRIM => ['Distribusi', 'kp-distribusi'],
         \App\Services\RingkasanOrderSekolahService::SELESAI => ['Selesai', 'kp-selesai'],
     ];
+    // Proyek rakitan (kubar): tahap rakitan dan progres pengiriman.
+    $kotakStatusRakitan = [
+        \App\Services\RingkasanOrderSekolahService::MENUNGGU_SORTING => ['Antrian', 'kp-antrian'],
+        \App\Services\RingkasanOrderSekolahService::SORTING => ['Pengiriman', 'kp-sorting'],
+        \App\Services\RingkasanOrderSekolahService::PROSES_KIRIM => ['Tiba', 'kp-distribusi'],
+        \App\Services\RingkasanOrderSekolahService::SELESAI => ['Selesai', 'kp-selesai'],
+    ];
 @endphp
 <section class="kartu-proyek-daftar" aria-labelledby="judul-proyek">
     <div class="kp-kepala-halaman">
@@ -35,7 +42,8 @@
                 $nama = $proyek->namaTampil();
                 $ringkasan = $kartu['ringkasan'];
                 $siswa = $kartu['siswa'];
-                $sorting = $kartu['sorting'];
+                $rakitan = $kartu['rakitan'] ?? false;
+                $sorting = $rakitan ? $kartu['pengiriman'] : $kartu['sorting'];
                 $logo = $proyek->logoUrl();
                 $inisial = $proyek->inisial();
             @endphp
@@ -86,14 +94,14 @@
                         <div>
                             <span class="kp-label">Siswa per status</span>
                             <div class="kp-kotak-status">
-                                @foreach ($kotakStatus as $status => [$label, $kelas])
+                                @foreach ($rakitan ? $kotakStatusRakitan : $kotakStatus as $status => [$label, $kelas])
                                     <div class="{{ $kelas }}"><b>{{ $angka($siswa[$status] ?? 0) }}</b><span>{{ $label }}</span></div>
                                 @endforeach
                             </div>
                         </div>
                         <div class="kp-angka">
-                            <div class="kp-cincin" style="--persen: {{ $lebar }}" role="img" aria-label="{{ $teksPersen }}% qty order sudah disortir">
-                                <div><b>{{ $teksPersen }}%</b><span>sortir</span></div>
+                            <div class="kp-cincin" style="--persen: {{ $lebar }}" role="img" aria-label="{{ $teksPersen }}% qty order sudah {{ $rakitan ? 'dikirim' : 'disortir' }}">
+                                <div><b>{{ $teksPersen }}%</b><span>{{ $rakitan ? 'kirim' : 'sortir' }}</span></div>
                             </div>
                             <div class="kp-ringkas">
                                 <div><b>{{ $angka($ringkasan['jumlah_sekolah']) }}</b><span>Sekolah</span></div>
@@ -101,7 +109,7 @@
                                 <div class="kp-bast"><b>{{ $angka($kartu['bast']) }}</b><span>BAST</span></div>
                             </div>
                         </div>
-                        <span class="kp-chip">{{ $angka($sorting['sekolah']['lengkap']) }} dari {{ $angka($sorting['sekolah']['semua']) }} sekolah sorting 100%</span>
+                        <span class="kp-chip">{{ $angka($sorting['sekolah']['lengkap']) }} dari {{ $angka($sorting['sekolah']['semua']) }} sekolah {{ $rakitan ? 'terkirim' : 'sorting' }} 100%</span>
                     </div>
                 @else
                     <div class="kp-kosong">
