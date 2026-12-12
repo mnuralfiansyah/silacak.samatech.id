@@ -163,6 +163,36 @@ class StatusOrderSrgTetapTest extends TestCase
         }
     }
 
+    public function test_cetak_laporan_srg_tetap_tanpa_kolom_selesai(): void
+    {
+        $sesi = $this->sesiProyek($this->srg);
+
+        Excel::fake();
+        $this->actingAs($this->admin)->withSession($sesi)->get(route('reports.customer_order.export'))->assertOk();
+        Excel::assertDownloaded('laporan_order_customer.xlsx', function ($export) {
+            $this->assertSame(['Nomor', 'Tanggal', 'Customer', 'Qty Order', 'Qty Dikirim', 'Qty Diterima Sekolah', 'Qty Belum Dikirim', 'Status'], $export->headings());
+            foreach ($export->query()->get() as $order) {
+                $this->assertCount(8, $export->map($order));
+            }
+
+            return true;
+        });
+
+        $sheets = $this->bacaUnduhanXlsx($this->actingAs($this->admin)->withSession($sesi)->get(route('reports.customer_order.download_excel')));
+        $this->assertSame(['No', 'Kab/Kota', 'Kecamatan', 'Sekolah', 'Siswa', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Kurang', 'Status'], $sheets['Ringkasan'][3]);
+        foreach (array_slice($sheets, 1) as $sheetSekolah) {
+            $this->assertSame(['No', 'Barang', 'Kategori', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Kurang', 'Keterangan'], $sheetSekolah[6]);
+            $this->assertSame('← Ringkasan', $sheetSekolah[0][8]);
+        }
+
+        $teks = $this->teksPdf($this->actingAs($this->admin)->withSession($sesi)->get(route('reports.customer_order.download_pdf'))->assertOk()->getContent());
+        $this->assertStringContainsString("Siswa\nOrder\nDisortir\nDikirim\nDiterima\nKurang\nStatus", $teks);
+        $this->assertSame(8, substr_count($teks, "Barang\nKategori\nOrder\nDisortir\nDikirim\nDiterima\nKurang\nKeterangan"));
+        // Tanpa kotak SELESAI (baris teks utuh; nama sekolah uji juga memuat kata SELESAI).
+        $this->assertSame(8, preg_match_all('/^DITERIMA$/m', $teks));
+        $this->assertSame(0, preg_match_all('/^SELESAI$/m', $teks));
+    }
+
     public function test_export_dan_rincian_srg_memakai_label_lama(): void
     {
         Excel::fake();
@@ -184,6 +214,9 @@ class StatusOrderSrgTetapTest extends TestCase
         $this->assertSame('Sorting & Gudang Transit', $rincian[$this->order['sortir']['id']]['status_label']);
         $this->assertSame('Distribusi & Checklist', $rincian[$this->order['kirim']['id']]['status_label']);
         $this->assertFalse($rincian[$this->order['kirim']['id']]['rakitan']);
+        // Angka Selesai hanya untuk proyek rakitan (kubar).
+        $this->assertArrayNotHasKey('selesai', $rincian[$this->order['kirim']['id']]['total']);
+        $this->assertArrayNotHasKey('selesai', $rincian[$this->order['kirim']['id']]['barang'][0]);
 
         $this->actingAs($this->admin)->withSession($this->sesiProyek($this->srg))
             ->get(route('reports.customer_order.show', $this->order['kirim']['id']))->assertOk()
@@ -200,7 +233,12 @@ class StatusOrderSrgTetapTest extends TestCase
             ->assertDontSee('Progres Pengiriman')
             ->assertDontSee('Tiba di Sekolah')
             ->assertViewHas('progresSorting')
-            ->assertViewMissing('progresPengiriman');
+            ->assertViewMissing('progresPengiriman')
+            ->assertViewHas('kartuBast');
+        $this->assertKartuStatusSrgTetap($response->getContent());
+        // Laporan Order Sekolah srg juga tetap, termasuk saat disaring ke satu status.
+        $this->assertKartuStatusSrgTetap($this->halaman()->getContent());
+        $this->assertKartuStatusSrgTetap($this->halaman(['status' => 'proses_kirim'])->getContent());
 
         // 8 order srg x 10 qty (+5 tas); yang sudah disortir: 6 + 10 x 4 + 15.
         $progres = $response->viewData('progresSorting');
@@ -275,6 +313,19 @@ class StatusOrderSrgTetapTest extends TestCase
         $this->assertStringContainsString('<span>sortir</span>', $srg[0]);
         $this->assertStringContainsString('sekolah sorting 100%', $srg[0]);
         $this->assertStringNotContainsString('Pengiriman', $srg[0]);
+    }
+
+    /** Kartu status srg: Jumlah Siswa, empat status, dan BAST; angka di atas nama status. */
+    private function assertKartuStatusSrgTetap(string $html): void
+    {
+        $this->assertStringContainsString('class="row kartu-ringkasan"', $html);
+        $this->assertStringNotContainsString('kartu-judul-atas', $html);
+        $this->assertStringContainsString('Jumlah Siswa', $html);
+        $this->assertStringContainsString('class="kartu-status warna-bast"', $html);
+        $this->assertStringContainsString('Diterima User', $html);
+        // Jumlah Siswa + empat status + BAST.
+        $this->assertSame(6, preg_match_all('~<span class="atas">\s*<span class="angka">~', $html));
+        $this->assertSame(0, preg_match_all('~<span class="atas">\s*<span class="judul">~', $html));
     }
 
     private function halaman(array $query = [])

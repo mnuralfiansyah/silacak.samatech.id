@@ -161,7 +161,7 @@ class CustomerOrderReportController extends Controller
         $query = $this->buildReportQuery($request, $filter, $klasifikasi['ids']);
 
         return Excel::download(
-            new CustomerOrderReportExport($query, $klasifikasi['status'], CustomerOrderReportStatusService::labelProyekAktif()),
+            new CustomerOrderReportExport($query, $klasifikasi['status'], CustomerOrderReportStatusService::labelProyekAktif(), ProyekAktif::rakitan()),
             'laporan_order_customer.xlsx'
         );
     }
@@ -232,7 +232,7 @@ class CustomerOrderReportController extends Controller
     {
         [$rincian, $keterangan] = $this->rincianSemua($request);
         $path = $this->fileSementara('xlsx');
-        (new RincianOrderSekolahXlsx($this->waktuCetak(), Setting::appName()))->semua($rincian, $keterangan, $path);
+        (new RincianOrderSekolahXlsx($this->waktuCetak(), Setting::appName()))->semua($rincian, $keterangan, $path, ProyekAktif::rakitan());
 
         return $this->unduhExcel($path, 'Laporan_Order_Sekolah_semua_' . $this->sekarang()->format('Y-m-d') . '.xlsx');
     }
@@ -246,7 +246,7 @@ class CustomerOrderReportController extends Controller
         [$rincian, $keterangan] = $this->rincianSemua($request);
 
         return $this->unduhPdf(
-            $this->pdfBaru($request)->semua($rincian, $keterangan),
+            $this->pdfBaru($request)->semua($rincian, $keterangan, ProyekAktif::rakitan()),
             'Laporan_Order_Sekolah_semua_' . $this->sekarang()->format('Y-m-d') . '.pdf'
         );
     }

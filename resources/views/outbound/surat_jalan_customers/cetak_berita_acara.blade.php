@@ -251,6 +251,11 @@
                     $sj->relationLoaded('customerOrder') ? $sj->customerOrder : null
                 );
                 $barisRincian = max(count($rincianBast['kiri']), count($rincianBast['kanan']));
+                $satuanTotal = $rincianBast['satuan_total'] === '' ? '' : ' ' . $rincianBast['satuan_total'];
+                // Hasil Pemeriksaan: srg hanya Status (Baik / Rusak), proyek lain Jumlah dan Ukuran.
+                $periksaStatus = $rincianBast['periksa_status'];
+                $kolomPerSisi = $periksaStatus ? 4 : 5;
+                $kolomTabel = $kolomPerSisi * 2 + 1;
                 $identitasBast = collect(['BAST', $sj->nomor_surat_jalan, $namaSekolah])
                     ->filter(fn ($teks) => trim((string) $teks) !== '' && $teks !== '-')
                     ->implode(' - ');
@@ -378,16 +383,27 @@
                             @if ($sisi === 'kanan')
                                 <th rowspan="2" class="jarak" style="width:2%"></th>
                             @endif
-                            <th rowspan="2" style="width:4%">No.</th>
-                            <th rowspan="2" style="width:15.5%">Spesifikasi</th>
-                            <th rowspan="2" style="width:6%">Jumlah</th>
-                            <th colspan="2">Hasil Pemeriksaan</th>
+                            @if ($periksaStatus)
+                                <th rowspan="2" style="width:4%">No.</th>
+                                <th rowspan="2" style="width:22%">Spesifikasi</th>
+                                <th rowspan="2" style="width:8%">Jumlah</th>
+                                <th>Hasil Pemeriksaan</th>
+                            @else
+                                <th rowspan="2" style="width:4%">No.</th>
+                                <th rowspan="2" style="width:15.5%">Spesifikasi</th>
+                                <th rowspan="2" style="width:6%">Jumlah</th>
+                                <th colspan="2">Hasil Pemeriksaan</th>
+                            @endif
                         @endforeach
                     </tr>
                     <tr>
                         @foreach (['kiri', 'kanan'] as $sisi)
-                            <th style="width:11.5%">Jumlah</th>
-                            <th style="width:11.5%">Ukuran</th>
+                            @if ($periksaStatus)
+                                <th style="width:14.5%">Status</th>
+                            @else
+                                <th style="width:11.5%">Jumlah</th>
+                                <th style="width:11.5%">Ukuran</th>
+                            @endif
                         @endforeach
                     </tr>
                 </thead>
@@ -403,23 +419,27 @@
                                     <td class="center">{{ $kategori['no'] }}.</td>
                                     <td class="item-name">{{ $kategori['nama'] }}</td>
                                     <td class="center">{{ number_format($kategori['qty'], 0, ',', '.') }}</td>
-                                    <td class="center cek">Sesuai / Tidak Sesuai</td>
-                                    <td class="center cek">{{ $kategori['berukuran'] ? 'Sesuai / Tidak Sesuai' : '-' }}</td>
+                                    @if ($periksaStatus)
+                                        <td class="center cek">Baik / Rusak</td>
+                                    @else
+                                        <td class="center cek">Sesuai / Tidak Sesuai</td>
+                                        <td class="center cek">{{ $kategori['berukuran'] ? 'Sesuai / Tidak Sesuai' : '-' }}</td>
+                                    @endif
                                 @else
-                                    <td class="kosong" colspan="5"></td>
+                                    <td class="kosong" colspan="{{ $kolomPerSisi }}"></td>
                                 @endif
                             @endforeach
                         </tr>
                     @endfor
-                    @if ($rincianBast['jumlah_kategori'] === 0)
+                    @if ($rincianBast['jumlah_baris'] === 0)
                         <tr>
-                            <td class="center" colspan="11">Belum ada barang yang dipesan.</td>
+                            <td class="center" colspan="{{ $kolomTabel }}">Belum ada barang yang dipesan.</td>
                         </tr>
                     @endif
                     <tr class="jumlah" style="page-break-before: avoid;">
-                        <td colspan="11">
-                            Jumlah seluruh barang: {{ number_format($rincianBast['total_pcs'], 0, ',', '.') }} pcs
-                            ({{ $rincianBast['jumlah_kategori'] }} kategori)
+                        <td colspan="{{ $kolomTabel }}">
+                            Jumlah seluruh barang: {{ number_format($rincianBast['total'], 0, ',', '.') }}{{ $satuanTotal }}
+                            ({{ $rincianBast['jumlah_baris'] }} {{ $rincianBast['sebutan_baris'] }})
                         </td>
                     </tr>
                 </tbody>

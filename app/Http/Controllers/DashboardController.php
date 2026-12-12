@@ -44,7 +44,8 @@ class DashboardController extends Controller
             ]);
         }
 
-        // Proyek rakitan (kubar): Progres Pengiriman menggantikan Progres Sorting.
+        // Proyek rakitan (kubar): Progres Pengiriman menggantikan Progres Sorting. Kartu statusnya
+        // hanya empat tahap (tanpa Jumlah Siswa dan BAST), jadi kartu BAST tidak dihitung.
         if (ProyekAktif::rakitan()) {
             $orders = $this->applyPenyediaScope(CustomerOrder::query());
             $klasifikasi = $statusLaporan->klasifikasi(clone $orders);
@@ -53,7 +54,6 @@ class DashboardController extends Controller
                 'kartuProyek' => null,
                 'ringkasan' => $klasifikasi['ringkasan'],
                 'siswaPerStatus' => $klasifikasi['siswaPerStatus'],
-                'kartuBast' => $this->kartuBast(),
                 'progresPengiriman' => $statusRakitan->progresPengiriman(clone $orders),
             ]);
         }
@@ -78,18 +78,6 @@ class DashboardController extends Controller
             // Order yang sama dengan kartu status di atasnya: milik proyek aktif.
             'progresSorting' => $this->progresSorting($laporanSorting, clone $orders, $klasifikasi['ringkasan']),
         ]);
-    }
-
-    /** Kartu BAST proyek rakitan; sama dengan kartu BAST proyek standar di index(). */
-    private function kartuBast(): array
-    {
-        return [
-            'angka' => BastCustomer::query()
-                ->whereIn('bast_id', $this->applyPenyediaScope(Bast::query())->select('id'))
-                ->distinct()
-                ->count('customer_id'),
-            'url' => MenuHelper::can('view.basts') ? route('basts.index') : null,
-        ];
     }
 
     /**

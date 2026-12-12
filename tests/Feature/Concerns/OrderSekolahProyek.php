@@ -223,4 +223,34 @@ trait OrderSekolahProyek
             'bukti_terima_validated_at' => $divalidasi ? '2026-09-14 10:00:00' : null,
         ]);
     }
+
+    /** Teks PDF FPDF (isi operator Tj), satu sel per baris; sama dengan RincianOrderSekolahTest. */
+    protected function teksPdf(string $pdf): string
+    {
+        $this->assertStringStartsWith('%PDF', $pdf);
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $stream);
+        $teks = '';
+        foreach ($stream[1] as $isi) {
+            $buka = @gzuncompress($isi);
+            $isi = $buka === false ? $isi : $buka;
+            preg_match_all('/\((.*?)(?<!\\\\)\) Tj/s', $isi, $potongan);
+            $teks .= implode("\n", $potongan[1]) . "\n";
+        }
+
+        return $teks;
+    }
+
+    /** Isi file Excel hasil unduhan per sheet (baris x kolom, rumus tidak dihitung); file sementaranya dihapus. */
+    protected function bacaUnduhanXlsx(\Illuminate\Testing\TestResponse $response): array
+    {
+        $path = $response->assertOk()->baseResponse->getFile()->getPathname();
+        $buku = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+        @unlink($path);
+        $sheets = [];
+        foreach ($buku->getAllSheets() as $sheet) {
+            $sheets[$sheet->getTitle()] = $sheet->toArray(null, false, false, false);
+        }
+
+        return $sheets;
+    }
 }

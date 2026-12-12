@@ -281,6 +281,9 @@
 @push('css')
 <style>
     @include('reporting.customer_order_report.partials.status_card_styles')
+    @if ($rakitan)
+        @include('reporting.customer_order_report.partials.status_card_rakitan_styles')
+    @endif
 
     /* Tombol export di judul kartu Ringkasan; menu Download semua. */
     .tombol-export { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }

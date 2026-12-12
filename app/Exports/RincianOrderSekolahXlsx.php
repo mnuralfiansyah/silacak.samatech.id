@@ -46,9 +46,11 @@ final class RincianOrderSekolahXlsx
 
     public const SHEET_RINGKASAN = 'Ringkasan';
 
-    private const KOLOM_SEKOLAH = ['No', 'Barang', 'Kategori', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Kurang', 'Keterangan'];
+    /** Kolom angka (kunci total/barang) dan judulnya, urut seperti di tabel. */
+    private const ANGKA = ['order' => 'Order', 'disortir' => 'Disortir', 'dikirim' => 'Dikirim', 'diterima' => 'Diterima', 'kurang' => 'Kurang'];
 
-    private const KOLOM_RINGKASAN = ['No', 'Kab/Kota', 'Kecamatan', 'Sekolah', 'Siswa', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Kurang', 'Status'];
+    /** Proyek rakitan (kubar): kolom Selesai sesudah Diterima. */
+    private const ANGKA_RAKITAN = ['order' => 'Order', 'disortir' => 'Disortir', 'dikirim' => 'Dikirim', 'diterima' => 'Diterima', 'selesai' => 'Selesai', 'kurang' => 'Kurang'];
 
     private const KOLOM_KATEGORI = ['Kategori Barang', 'Qty Order', 'Disortir', 'Dikirim', 'Belum Diterima', 'Diterima (%)'];
 
@@ -138,14 +140,15 @@ final class RincianOrderSekolahXlsx
      *
      * @param  array<int, array>  $rincian
      * @param  string  $keteranganFilter  misalnya "Filter: semua kab/kota, semua status"
+     * @param  bool  $rakitan  proyek rakitan (kubar): sheet Ringkasan memakai kolom Selesai
      */
-    public function semua(array $rincian, string $keteranganFilter, string $path): void
+    public function semua(array $rincian, string $keteranganFilter, string $path, bool $rakitan = false): void
     {
         $writer = $this->buka($path, 'Laporan Order Sekolah');
         $namaSheet = $this->namaSheetSekolah($rincian);
 
         $writer->getCurrentSheet()->setName(self::SHEET_RINGKASAN);
-        $this->tulisRingkasan($writer, $rincian, $namaSheet, $keteranganFilter);
+        $this->tulisRingkasan($writer, $rincian, $namaSheet, $keteranganFilter, $rakitan);
 
         foreach ($rincian as $id => $data) {
             $writer->addNewSheetAndMakeItCurrent()->setName($namaSheet[$id]);
@@ -256,12 +259,16 @@ final class RincianOrderSekolahXlsx
 
     private function tulisSekolah(Writer $writer, array $d, bool $tautanRingkasan): void
     {
+        // Proyek rakitan (kubar): kolom Selesai sesudah Diterima. Kolom Keterangan selalu terakhir.
+        $angka = isset($d['total']['selesai']) ? self::ANGKA_RAKITAN : self::ANGKA;
+        $kolomKeterangan = 3 + count($angka);
+
         $sheet = $writer->getCurrentSheet();
         $sheet->setColumnWidth(6, 1);
         $sheet->setColumnWidth(32, 2);
         $sheet->setColumnWidth(16, 3);
-        $sheet->setColumnWidth(10, 4, 5, 6, 7, 8);
-        $sheet->setColumnWidth(36, 9);
+        $sheet->setColumnWidth(10, ...range(4, $kolomKeterangan));
+        $sheet->setColumnWidth(36, $kolomKeterangan + 1);
 
         $judul = self::BARIS_JUDUL_SEKOLAH;
         $jumlah = count($d['barang']);
@@ -269,33 +276,34 @@ final class RincianOrderSekolahXlsx
         $akhir = $judul + max($jumlah, 1);
         $sheet->setSheetView(new SheetView(freezeRow: $awal));
         if ($jumlah > 0) {
-            $sheet->setAutoFilter(new AutoFilter(0, $judul, count(self::KOLOM_SEKOLAH) - 1, $akhir));
+            $sheet->setAutoFilter(new AutoFilter(0, $judul, $kolomKeterangan, $akhir));
         }
 
         $g = $this->gaya;
         $baris1 = [0 => $this->teks('RINCIAN BARANG ORDER SEKOLAH', $g['judul'])];
         if ($tautanRingkasan) {
-            $baris1[8] = new StringCell('← ' . self::SHEET_RINGKASAN, $g['tautan'], null, Hyperlink::toSheet(self::SHEET_RINGKASAN));
+            $baris1[$kolomKeterangan] = new StringCell('← ' . self::SHEET_RINGKASAN, $g['tautan'], null, Hyperlink::toSheet(self::SHEET_RINGKASAN));
         }
         $writer->addRow(new Row($baris1));
         $this->tulisIdentitas($writer, $d, 2, 6, 8);
         $writer->addRow(new Row([]));
-        $writer->addRow($this->barisKepala(self::KOLOM_SEKOLAH, [0, 3, 4, 5, 6, 7]));
+        $writer->addRow($this->barisKepala(
+            ['No', 'Barang', 'Kategori', ...array_values($angka), 'Keterangan'],
+            [0, ...range(3, $kolomKeterangan - 1)]
+        ));
 
         $no = 0;
         foreach ($d['barang'] as $b) {
-            $keterangan = RincianOrderSekolahService::teksKeterangan($b);
-            $writer->addRow(new Row([
+            $sel = [
                 new NumericCell(++$no, $g['sel']),
                 $this->teks($b['nama'], $g['sel']),
                 $this->teks((string) $b['kategori'], $g['sel']),
-                new NumericCell($b['order'], $g['sel']),
-                new NumericCell($b['disortir'], $g['sel']),
-                new NumericCell($b['dikirim'], $g['sel']),
-                new NumericCell($b['diterima'], $g['sel']),
-                new NumericCell($b['kurang'], $b['kurang'] > 0 ? $g['sel_kurang'] : $g['sel']),
-                $this->teks($keterangan, $this->gayaKeterangan($b)),
-            ]));
+            ];
+            foreach (array_keys($angka) as $kolom) {
+                $sel[] = new NumericCell($b[$kolom], $kolom === 'kurang' && $b['kurang'] > 0 ? $g['sel_kurang'] : $g['sel']);
+            }
+            $sel[] = $this->teks(RincianOrderSekolahService::teksKeterangan($b), $this->gayaKeterangan($b));
+            $writer->addRow(new Row($sel));
         }
         if ($jumlah === 0) {
             $writer->addRow(new Row([1 => $this->teks('Belum ada barang di order ini', $g['label'])]));
@@ -306,11 +314,11 @@ final class RincianOrderSekolahXlsx
             1 => $this->teks('TOTAL (' . $jumlah . ' barang)', $g['total']),
             2 => $this->teks('', $g['total']),
         ];
-        foreach (['order', 'disortir', 'dikirim', 'diterima', 'kurang'] as $i => $kolom) {
+        foreach (array_keys($angka) as $i => $kolom) {
             $gaya = $kolom === 'kurang' && $d['total']['kurang'] > 0 ? $g['total_kurang'] : $g['total'];
             $sel[3 + $i] = $this->jumlah(3 + $i, $awal, $akhir, $jumlah > 0, $gaya);
         }
-        $sel[8] = $this->teks('', $g['total']);
+        $sel[$kolomKeterangan] = $this->teks('', $g['total']);
         $writer->addRow(new Row($sel));
     }
 
@@ -395,17 +403,22 @@ final class RincianOrderSekolahXlsx
     /**
      * @param  array<int, array>  $rincian
      * @param  array<int, string>  $namaSheet
+     * @param  bool  $rakitan  proyek rakitan (kubar): kolom Selesai sesudah Diterima
      */
-    private function tulisRingkasan(Writer $writer, array $rincian, array $namaSheet, string $keteranganFilter): void
+    private function tulisRingkasan(Writer $writer, array $rincian, array $namaSheet, string $keteranganFilter, bool $rakitan = false): void
     {
+        $angka = $rakitan ? self::ANGKA_RAKITAN : self::ANGKA;
+        // Kolom Status selalu terakhir; sebelum kolom angka ada No, Kab/Kota, Kecamatan, Sekolah, Siswa.
+        $kolomStatus = 5 + count($angka);
+
         $sheet = $writer->getCurrentSheet();
         $sheet->setColumnWidth(6, 1);
         $sheet->setColumnWidth(22, 2);
         $sheet->setColumnWidth(20, 3);
         $sheet->setColumnWidth(40, 4);
         $sheet->setColumnWidth(8, 5);
-        $sheet->setColumnWidth(10, 6, 7, 8, 9, 10);
-        $sheet->setColumnWidth(26, 11);
+        $sheet->setColumnWidth(10, ...range(6, $kolomStatus));
+        $sheet->setColumnWidth(26, $kolomStatus + 1);
 
         $judul = self::BARIS_JUDUL_RINGKASAN;
         $jumlah = count($rincian);
@@ -413,31 +426,33 @@ final class RincianOrderSekolahXlsx
         $akhir = $judul + max($jumlah, 1);
         $sheet->setSheetView(new SheetView(freezeRow: $awal, tabSelected: true));
         if ($jumlah > 0) {
-            $sheet->setAutoFilter(new AutoFilter(0, $judul, count(self::KOLOM_RINGKASAN) - 1, $akhir));
+            $sheet->setAutoFilter(new AutoFilter(0, $judul, $kolomStatus, $akhir));
         }
 
         $g = $this->gaya;
         $writer->addRow(new Row([$this->teks('RINGKASAN ORDER SEKOLAH', $g['judul'])]));
         $writer->addRow(new Row([$this->teks($keteranganFilter . ' · ' . $jumlah . ' sekolah · dicetak ' . $this->dicetak, $g['label'])]));
         $writer->addRow(new Row([]));
-        $writer->addRow($this->barisKepala(self::KOLOM_RINGKASAN, [0, 4, 5, 6, 7, 8, 9]));
+        $writer->addRow($this->barisKepala(
+            ['No', 'Kab/Kota', 'Kecamatan', 'Sekolah', 'Siswa', ...array_values($angka), 'Status'],
+            [0, ...range(4, $kolomStatus - 1)]
+        ));
 
         $no = 0;
         foreach ($rincian as $id => $d) {
             $t = $d['total'];
-            $writer->addRow(new Row([
+            $sel = [
                 new NumericCell(++$no, $g['sel']),
                 $this->teks((string) $d['kota'], $g['sel']),
                 $this->teks((string) $d['kecamatan'], $g['sel']),
                 new StringCell($d['sekolah'], $g['sel_tautan'], null, Hyperlink::toSheet($namaSheet[$id])->withTooltip('Buka sheet ' . $namaSheet[$id])),
                 new NumericCell($d['jumlah_siswa'], $g['sel']),
-                new NumericCell($t['order'], $g['sel']),
-                new NumericCell($t['disortir'], $g['sel']),
-                new NumericCell($t['dikirim'], $g['sel']),
-                new NumericCell($t['diterima'], $g['sel']),
-                new NumericCell($t['kurang'], $t['kurang'] > 0 ? $g['sel_kurang'] : $g['sel']),
-                $this->teks($d['status_label'], $g['sel']),
-            ]));
+            ];
+            foreach (array_keys($angka) as $kolom) {
+                $sel[] = new NumericCell($t[$kolom] ?? 0, $kolom === 'kurang' && $t['kurang'] > 0 ? $g['sel_kurang'] : $g['sel']);
+            }
+            $sel[] = $this->teks($d['status_label'], $g['sel']);
+            $writer->addRow(new Row($sel));
         }
         if ($jumlah === 0) {
             $writer->addRow(new Row([3 => $this->teks('Tidak ada sekolah yang cocok dengan filter', $g['label'])]));
@@ -450,10 +465,11 @@ final class RincianOrderSekolahXlsx
             2 => $this->teks('', $g['total']),
             3 => $this->teks($jumlah . ' sekolah', $g['total']),
         ];
-        for ($kolom = 4; $kolom <= 9; $kolom++) {
-            $sel[$kolom] = $this->jumlah($kolom, $awal, $akhir, $jumlah > 0, $kolom === 9 && $totalKurang > 0 ? $g['total_kurang'] : $g['total']);
+        // Siswa dan semua kolom angka dijumlah; kolom Kurang (tepat sebelum Status) merah bila ada.
+        for ($kolom = 4; $kolom < $kolomStatus; $kolom++) {
+            $sel[$kolom] = $this->jumlah($kolom, $awal, $akhir, $jumlah > 0, $kolom === $kolomStatus - 1 && $totalKurang > 0 ? $g['total_kurang'] : $g['total']);
         }
-        $sel[10] = $this->teks('', $g['total']);
+        $sel[$kolomStatus] = $this->teks('', $g['total']);
         $writer->addRow(new Row($sel));
     }
 

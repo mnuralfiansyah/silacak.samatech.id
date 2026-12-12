@@ -9,6 +9,9 @@
         @include('dashboard.partials.kartu_proyek_styles')
     @else
         @include('reporting.customer_order_report.partials.status_card_styles')
+        @if (\App\Support\ProyekAktif::rakitan())
+            @include('reporting.customer_order_report.partials.status_card_rakitan_styles')
+        @endif
         @include('dashboard.partials.progres_sorting_styles')
     @endif
 </style>

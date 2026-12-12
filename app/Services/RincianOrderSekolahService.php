@@ -317,6 +317,15 @@ class RincianOrderSekolahService
             $status = $statusPerOrder[$id] ?? RingkasanOrderSekolahService::MENUNGGU_SORTING;
             // Label mengikuti tipe proyek ordernya: standar (srg) atau rakitan (kubar).
             $rakitan = $order->proyek_id !== null && in_array((int) $order->proyek_id, $proyekRakitan, true);
+            if ($rakitan) {
+                // Rakitan: kolom Selesai untuk cetak. Selesai = berita acara divalidasi admin; saat itu
+                // seluruh qty order sekolah selesai dirakit, sebelumnya nol. Proyek standar tidak punya kolom ini.
+                $sudahSelesai = $status === RingkasanOrderSekolahService::SELESAI;
+                foreach ($barang as $i => $b) {
+                    $barang[$i]['selesai'] = $sudahSelesai ? $b['order'] : 0;
+                }
+                $total['selesai'] = $sudahSelesai ? $total['order'] : 0;
+            }
             $labelStatus = CustomerOrderReportStatusService::label($rakitan);
             $sjOrder = $suratJalan[$id] ?? [];
             $namaOrder = trim((string) $order->nama_customer);

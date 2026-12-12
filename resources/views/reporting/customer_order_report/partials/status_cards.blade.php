@@ -52,26 +52,36 @@
     }
     $kartuSemua = ['status' => null, 'judul' => 'Jumlah Siswa', 'keterangan' => 'Semua status', 'penjelasan' => 'Semua siswa dari sekolah yang lolos pencarian, kabupaten/kota, dan tanggal.', 'ikon' => 'fas fa-users', 'warna' => 'warna-semua', 'sekolah' => (int) $ringkasan['jumlah_sekolah'], 'siswa' => $totalSiswa];
     $canViewReport = auth()->user()->can('view.laporan_order_sekolah');
+    // Proyek rakitan (kubar), di dashboard dan Laporan Order Sekolah: hanya empat kartu tahap (tanpa
+    // Jumlah Siswa dan BAST), nama tahap di atas dan jumlah siswa di bawahnya. Proyek standar (srg) tetap.
 @endphp
-<div class="row kartu-ringkasan">
-    @foreach ([$kartuSemua, ...$kartuStatus] as $kartu)
+<div class="row kartu-ringkasan{{ $rakitan ? ' kartu-judul-atas' : '' }}">
+    @foreach ($rakitan ? $kartuStatus : [$kartuSemua, ...$kartuStatus] as $kartu)
         @php
             $aktif = ($kartu['status'] ?? '') === $kartuAktif;
             $semua = $kartu['status'] === null;
             $persenKartu = $persen($kartu['siswa']);
             $kelasKartu = 'kartu-status '.$kartu['warna'].($aktif ? ' aktif' : '').($statusTerpilih !== '' && ! $aktif ? ' redup' : '');
         @endphp
-        <div class="col-6 col-md-4 col-xl">
+        <div class="{{ $rakitan ? 'col-6 col-lg-3' : 'col-6 col-md-4 col-xl' }}">
             @if ($canViewReport)
                 <a href="{{ route('reports.customer_order', array_merge($parameterFilter, array_filter(['status' => $kartu['status']]))) }}" data-status="{{ $kartu['status'] }}" title="{{ $kartu['penjelasan'] }}" class="{{ $kelasKartu }}" @if ($aktif) aria-current="true" @endif>
             @else
                 <div data-status="{{ $kartu['status'] }}" title="{{ $kartu['penjelasan'] }}" class="{{ $kelasKartu }}">
             @endif
+            @if ($rakitan)
+                <span class="atas">
+                    <span class="judul">@if ($aktif)<i class="fas fa-check-circle mr-1"></i>@endif{{ $kartu['judul'] }}</span>
+                    <span class="ikon"><i class="{{ $kartu['ikon'] }}"></i></span>
+                </span>
+                <span class="angka">{{ $angka($kartu['siswa']) }} <span class="satuan">siswa</span></span>
+            @else
                 <span class="atas">
                     <span class="angka">{{ $angka($kartu['siswa']) }}</span>
                     <span class="ikon"><i class="{{ $kartu['ikon'] }}"></i></span>
                 </span>
                 <span class="judul">@if ($aktif)<i class="fas fa-check-circle mr-1"></i>@endif{{ $kartu['judul'] }}</span>
+            @endif
                 <span class="jumlah-sekolah"><i class="fas fa-school mr-1" aria-hidden="true"></i>{{ $angka($kartu['sekolah']) }} sekolah</span>
                 <span class="bawah">
                     <span class="keterangan">
@@ -98,7 +108,7 @@
             @endif
         </div>
     @endforeach
-    @isset($kartuBast)
+    @if (isset($kartuBast) && ! $rakitan)
         {{-- Total BAST yang telah diserahkan ke penyedia, sama di dashboard dan laporan. --}}
         <div class="col-6 col-md-4 col-xl">
             @if ($kartuBast['url'])
@@ -118,5 +128,5 @@
                 </div>
             @endif
         </div>
-    @endisset
+    @endif
 </div>

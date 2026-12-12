@@ -35,10 +35,23 @@ final class RincianOrderSekolahPdf extends \FPDF
         ['Dikirim', 14, 'R'], ['Diterima', 14, 'R'], ['Kurang', 13, 'R'], ['Keterangan', 41, 'L'],
     ];
 
+    /** Proyek rakitan (kubar): kolom Selesai sesudah Diterima; Barang dan Keterangan dipersempit. */
+    private const KOLOM_SEKOLAH_RAKITAN = [
+        ['No', 8, 'L'], ['Barang', 40, 'L'], ['Kategori', 22, 'L'], ['Order', 14, 'R'], ['Disortir', 14, 'R'],
+        ['Dikirim', 14, 'R'], ['Diterima', 14, 'R'], ['Selesai', 14, 'R'], ['Kurang', 13, 'R'], ['Keterangan', 33, 'L'],
+    ];
+
     /** Kab/kota tidak jadi kolom: sekolah dikelompokkan di bawah baris judul kab/kota. */
     private const KOLOM_RINGKASAN = [
         ['No', 8, 'L'], ['Kecamatan', 30, 'L'], ['Sekolah', 56, 'L'], ['Siswa', 11, 'R'], ['Order', 12, 'R'],
         ['Disortir', 12, 'R'], ['Dikirim', 12, 'R'], ['Diterima', 12, 'R'], ['Kurang', 11, 'R'], ['Status', 22, 'L'],
+    ];
+
+    /** Proyek rakitan (kubar): kolom Selesai sesudah Diterima; Kecamatan dan Sekolah dipersempit. */
+    private const KOLOM_RINGKASAN_RAKITAN = [
+        ['No', 8, 'L'], ['Kecamatan', 26, 'L'], ['Sekolah', 48, 'L'], ['Siswa', 11, 'R'], ['Order', 12, 'R'],
+        ['Disortir', 12, 'R'], ['Dikirim', 12, 'R'], ['Diterima', 12, 'R'], ['Selesai', 12, 'R'], ['Kurang', 11, 'R'],
+        ['Status', 22, 'L'],
     ];
 
     /** Kolom tabel kategori barang (tanpa kolom progres; itu hanya di halaman web). */
@@ -141,8 +154,9 @@ final class RincianOrderSekolahPdf extends \FPDF
      * Ringkasan lalu satu halaman per sekolah, urut sesuai $rincian, sebagai string.
      *
      * @param  array<int, array>  $rincian
+     * @param  bool  $rakitan  proyek rakitan (kubar): ringkasan memakai kolom Selesai
      */
-    public function semua(array $rincian, string $keteranganFilter): string
+    public function semua(array $rincian, string $keteranganFilter, bool $rakitan = false): string
     {
         $this->SetTitle('Laporan Order Sekolah', true);
         $tautan = [];
@@ -150,7 +164,7 @@ final class RincianOrderSekolahPdf extends \FPDF
             $tautan[$id] = $this->AddLink();
         }
 
-        $this->halamanRingkasan($rincian, $keteranganFilter, $tautan);
+        $this->halamanRingkasan($rincian, $keteranganFilter, $tautan, $rakitan);
 
         $kota = false;
         foreach ($rincian as $id => $d) {
@@ -195,7 +209,10 @@ final class RincianOrderSekolahPdf extends \FPDF
 
         $this->judul('RINCIAN BARANG ORDER SEKOLAH', 'Order, sorting, pengiriman, dan penerimaan per barang');
         $this->identitas($d);
-        $this->kotakRingkasan($d['total']);
+        // Proyek rakitan (kubar): kotak dan kolom Selesai sesudah Diterima.
+        $selesai = isset($d['total']['selesai']);
+        $kolom = $selesai ? self::KOLOM_SEKOLAH_RAKITAN : self::KOLOM_SEKOLAH;
+        $this->kotakRingkasan($d['total'], selesai: $selesai);
 
         $barang = $d['barang'];
         $tinggiKepala = 5.5;
@@ -206,20 +223,20 @@ final class RincianOrderSekolahPdf extends \FPDF
             ? max(self::TINGGI_BARIS_MIN, min(self::TINGGI_BARIS, $tersedia / count($barang)))
             : self::TINGGI_BARIS;
 
-        $this->kepalaTabel(self::KOLOM_SEKOLAH, $tinggiKepala, 8);
+        $this->kepalaTabel($kolom, $tinggiKepala, 8);
         $this->SetFont('Helvetica', '', 8);
         foreach ($barang as $i => $b) {
             if ($this->GetY() + $tinggi > self::BATAS_BAWAH) {
                 $this->AddPage();
                 $this->judulLanjutan('RINCIAN BARANG ORDER SEKOLAH', $d['sekolah']);
-                $this->kepalaTabel(self::KOLOM_SEKOLAH, $tinggiKepala, 8);
+                $this->kepalaTabel($kolom, $tinggiKepala, 8);
                 $this->SetFont('Helvetica', '', 8);
             }
             $this->barisData([
                 (string) ($i + 1), $b['nama'], (string) $b['kategori'], $this->angka($b['order']), $this->angka($b['disortir']),
-                $this->angka($b['dikirim']), $this->angka($b['diterima']), null,
+                $this->angka($b['dikirim']), $this->angka($b['diterima']), ...($selesai ? [$this->angka($b['selesai'])] : []), null,
                 \App\Services\RincianOrderSekolahService::teksKeterangan($b),
-            ], self::KOLOM_SEKOLAH, $tinggi, $b['keterangan'] !== [], $b['kurang']);
+            ], $kolom, $tinggi, $b['keterangan'] !== [], $b['kurang']);
         }
 
         if ($barang === []) {
@@ -235,15 +252,17 @@ final class RincianOrderSekolahPdf extends \FPDF
         $t = $d['total'];
         $this->barisTotal([
             '', 'TOTAL ' . count($barang) . ' barang', '', $this->angka($t['order']), $this->angka($t['disortir']),
-            $this->angka($t['dikirim']), $this->angka($t['diterima']), $this->angka($t['kurang']), '',
-        ], self::KOLOM_SEKOLAH, $tinggiTotal, 8);
+            $this->angka($t['dikirim']), $this->angka($t['diterima']), ...($selesai ? [$this->angka($t['selesai'])] : []),
+            $this->angka($t['kurang']), '',
+        ], $kolom, $tinggiTotal, 8);
     }
 
     /**
      * @param  array<int, array>  $rincian
      * @param  array<int, int>  $tautan
+     * @param  bool  $rakitan  proyek rakitan (kubar): kolom Selesai sesudah Diterima
      */
-    private function halamanRingkasan(array $rincian, string $keteranganFilter, array $tautan): void
+    private function halamanRingkasan(array $rincian, string $keteranganFilter, array $tautan, bool $rakitan = false): void
     {
         $this->AddPage();
         $this->bookmark('Ringkasan', 0);
@@ -252,18 +271,19 @@ final class RincianOrderSekolahPdf extends \FPDF
         $tinggi = 4.2;
         $namaKota = fn (array $d) => trim((string) $d['kota']) ?: 'Tanpa kab/kota';
         $perKota = array_count_values(array_map($namaKota, $rincian));
-        $this->kepalaTabel(self::KOLOM_RINGKASAN, 5.5, 7.5);
+        $kolom = $rakitan ? self::KOLOM_RINGKASAN_RAKITAN : self::KOLOM_RINGKASAN;
+        $this->kepalaTabel($kolom, 5.5, 7.5);
         $this->SetFont('Helvetica', '', 7.5);
         $no = 0;
         $kota = null;
-        $total = ['siswa' => 0, 'order' => 0, 'disortir' => 0, 'dikirim' => 0, 'diterima' => 0, 'kurang' => 0];
+        $total = ['siswa' => 0, 'order' => 0, 'disortir' => 0, 'dikirim' => 0, 'diterima' => 0, 'kurang' => 0, 'selesai' => 0];
         foreach ($rincian as $id => $d) {
             $kotaBaru = $namaKota($d) !== $kota;
             // Judul kab/kota tidak boleh sendirian di bawah halaman.
             if ($this->GetY() + $tinggi * ($kotaBaru ? 2 : 1) > self::BATAS_BAWAH) {
                 $this->AddPage();
                 $this->judulLanjutan('RINGKASAN ORDER SEKOLAH', null);
-                $this->kepalaTabel(self::KOLOM_RINGKASAN, 5.5, 7.5);
+                $this->kepalaTabel($kolom, 5.5, 7.5);
                 $this->SetFont('Helvetica', '', 7.5);
             }
             if ($kotaBaru) {
@@ -278,12 +298,13 @@ final class RincianOrderSekolahPdf extends \FPDF
             $this->barisData([
                 (string) ++$no, (string) $d['kecamatan'], $d['sekolah'], $this->angka($d['jumlah_siswa']),
                 $this->angka($t['order']), $this->angka($t['disortir']), $this->angka($t['dikirim']), $this->angka($t['diterima']),
-                null, $d['status_label'],
-            ], self::KOLOM_RINGKASAN, $tinggi, false, $t['kurang'], [2 => $tautan[$id]]);
+                ...($rakitan ? [$this->angka($t['selesai'] ?? 0)] : []), null, $d['status_label'],
+            ], $kolom, $tinggi, false, $t['kurang'], [2 => $tautan[$id]]);
             $total['siswa'] += $d['jumlah_siswa'];
-            foreach (['order', 'disortir', 'dikirim', 'diterima', 'kurang'] as $kolom) {
-                $total[$kolom] += $t[$kolom];
+            foreach (['order', 'disortir', 'dikirim', 'diterima', 'kurang'] as $angka) {
+                $total[$angka] += $t[$angka];
             }
+            $total['selesai'] += $t['selesai'] ?? 0;
         }
 
         if ($rincian === []) {
@@ -299,8 +320,8 @@ final class RincianOrderSekolahPdf extends \FPDF
         $this->barisTotal([
             '', 'TOTAL', count($rincian) . ' sekolah', $this->angka($total['siswa']), $this->angka($total['order']),
             $this->angka($total['disortir']), $this->angka($total['dikirim']), $this->angka($total['diterima']),
-            $this->angka($total['kurang']), '',
-        ], self::KOLOM_RINGKASAN, 5.5, 7.5);
+            ...($rakitan ? [$this->angka($total['selesai'])] : []), $this->angka($total['kurang']), '',
+        ], $kolom, 5.5, 7.5);
     }
 
     /** Kop surat (bila ada), judul, dan subjudul di tengah. */
@@ -400,9 +421,14 @@ final class RincianOrderSekolahPdf extends \FPDF
         $this->Ln(2);
     }
 
-    private function kotakRingkasan(array $total, string $labelKurang = 'KURANG'): void
+    /** Kotak angka di atas tabel; $selesai menambah kotak SELESAI (proyek rakitan) sebelum kotak terakhir. */
+    private function kotakRingkasan(array $total, string $labelKurang = 'KURANG', bool $selesai = false): void
     {
-        $kotak = [['ORDER', $total['order']], ['DISORTIR', $total['disortir']], ['DIKIRIM', $total['dikirim']], ['DITERIMA', $total['diterima']], [$labelKurang, $total['kurang']]];
+        $kotak = [['ORDER', $total['order']], ['DISORTIR', $total['disortir']], ['DIKIRIM', $total['dikirim']], ['DITERIMA', $total['diterima']]];
+        if ($selesai) {
+            $kotak[] = ['SELESAI', $total['selesai']];
+        }
+        $kotak[] = [$labelKurang, $total['kurang']];
         $jarak = 3;
         $lebar = (self::LEBAR - $jarak * (count($kotak) - 1)) / count($kotak);
         $y = $this->GetY();

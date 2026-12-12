@@ -20,9 +20,35 @@ use Illuminate\Support\Facades\DB;
  * - nama kategori dibaca langsung dari tabel tanpa scope penyedia, dan tetap terbaca
  *   walau barang atau kategorinya sudah dihapus;
  * - urutan: pakaian, atribut, tas, sepatu, alat tulis (paket di LaporanSortingService).
+ *
+ * Khusus proyek srg barisnya tetap (BARIS_SRG): Rok, Baju, Celana, Tas Ransel, Goodie Bag,
+ * Sepatu, lalu alat tulis per barang (Buku Tulis, Pensil 2B, Pulpen, Penggaris, Rautan).
+ * Satuannya campur (pcs, pack), jadi baris jumlahnya tanpa "pcs". Barang srg di luar baris
+ * itu tetap muncul, per kategori seperti proyek lain, di belakangnya. Hasil Pemeriksaan srg
+ * hanya kolom Status (Baik / Rusak), tanpa kolom Jumlah dan Ukuran.
  */
 class RincianBastService
 {
+    private const KODE_SRG = 'srg';
+
+    /**
+     * Baris BAST proyek srg, berurutan. Barang dicocokkan dulu lewat nama barangnya, lalu
+     * lewat nama kategorinya (huruf kecil, spasi dirapikan).
+     */
+    private const BARIS_SRG = [
+        ['nama' => 'Rok', 'kategori' => ['rok']],
+        ['nama' => 'Baju', 'kategori' => ['baju']],
+        ['nama' => 'Celana', 'kategori' => ['celana']],
+        ['nama' => 'Tas Ransel', 'barang' => ['tas sekolah', 'tas ransel']],
+        ['nama' => 'Goodie Bag', 'barang' => ['tas tottebag', 'tas totebag', 'goodie bag']],
+        ['nama' => 'Sepatu', 'kategori' => ['sepatu']],
+        ['nama' => 'Buku Tulis', 'barang' => ['buku tulis']],
+        ['nama' => 'Pensil 2B', 'barang' => ['pensil 2b']],
+        ['nama' => 'Pulpen', 'barang' => ['pulpen']],
+        ['nama' => 'Penggaris', 'barang' => ['penggaris']],
+        ['nama' => 'Rautan', 'barang' => ['rautan']],
+    ];
+
     /** Urutan kategori di dalam paket; kategori yang tidak ada di sini menyusul urut abjad. */
     private const URUTAN_KATEGORI = [
         'baju seragam', 'baju nasional', 'celana seragam', 'celana nasional', 'rok',
@@ -44,21 +70,32 @@ class RincianBastService
      *     baris: list<array{no: int, nama: string, qty: int, berukuran: bool}>,
      *     kiri: list<array{no: int, nama: string, qty: int, berukuran: bool}>,
      *     kanan: list<array{no: int, nama: string, qty: int, berukuran: bool}>,
-     *     total_pcs: int,
-     *     jumlah_kategori: int
+     *     total: int,
+     *     satuan_total: string,
+     *     jumlah_baris: int,
+     *     sebutan_baris: string,
+     *     periksa_status: bool
      * }
+     *
+     * total = jumlah qty semua baris. Di srg satuannya campur (pcs, pack), jadi
+     * satuan_total kosong (bukan "pcs") dan barisnya disebut "jenis barang".
+     * periksa_status: kolom Hasil Pemeriksaan hanya Status (Baik / Rusak), bukan Jumlah dan Ukuran.
      */
     public function dariOrder(?CustomerOrder $order): array
     {
-        $baris = $order ? $this->barisKategori($order) : [];
+        $khususSrg = $order !== null && $this->proyekSrg($order);
+        $baris = $order ? $this->barisRincian($order, $khususSrg) : [];
         $jumlahKiri = (int) ceil(count($baris) / 2);
 
         return [
             'baris' => $baris,
             'kiri' => array_slice($baris, 0, $jumlahKiri),
             'kanan' => array_slice($baris, $jumlahKiri),
-            'total_pcs' => (int) array_sum(array_column($baris, 'qty')),
-            'jumlah_kategori' => count($baris),
+            'total' => (int) array_sum(array_column($baris, 'qty')),
+            'satuan_total' => $khususSrg ? '' : 'pcs',
+            'jumlah_baris' => count($baris),
+            'sebutan_baris' => $khususSrg ? 'jenis barang' : 'kategori',
+            'periksa_status' => $khususSrg,
         ];
     }
 
@@ -112,10 +149,16 @@ class RincianBastService
         return $pdf;
     }
 
+    private function proyekSrg(CustomerOrder $order): bool
+    {
+        return $order->proyek_id
+            && DB::table('proyeks')->where('id', $order->proyek_id)->value('kode') === self::KODE_SRG;
+    }
+
     /**
      * @return list<array{no: int, nama: string, qty: int, berukuran: bool}>
      */
-    private function barisKategori(CustomerOrder $order): array
+    private function barisRincian(CustomerOrder $order, bool $khususSrg): array
     {
         $rows = $order->relationLoaded('barangs') ? $order->barangs : $order->barangs()->get();
         $punyaAnak = $rows->whereNotNull('parent_id')
@@ -143,7 +186,25 @@ class RincianBastService
 
             return $nama !== '' ? $nama : LaporanSortingService::TANPA_KATEGORI;
         };
+        $namaBarang = fn ($row): string => (string) optional($barang->get($row->barang_id))->nama_barang;
+        $berukuran = fn (Collection $items): bool => $items->contains(
+            fn ($row) => self::berukuran($namaBarang($row), ! empty($row->barang_varian_id))
+        );
 
+        $baris = $khususSrg
+            ? $this->barisSrg($terkecil, $namaBarang, $kategoriBaris, $berukuran)
+            : $this->perKategori($terkecil, $kategoriBaris, $berukuran);
+
+        return array_map(fn (array $b, int $i) => ['no' => $i + 1] + $b, $baris, array_keys($baris));
+    }
+
+    /**
+     * Satu baris per kategori: urut paket (LaporanSortingService), lalu URUTAN_KATEGORI, lalu abjad.
+     *
+     * @return list<array{nama: string, qty: int, berukuran: bool}>
+     */
+    private function perKategori(Collection $rows, callable $kategoriBaris, callable $berukuran): array
+    {
         $urutanPaket = array_flip(array_keys(LaporanSortingService::PAKET));
         $urutanKategori = array_flip(self::URUTAN_KATEGORI);
         $kunciUrut = fn (array $kategori): array => [
@@ -152,20 +213,69 @@ class RincianBastService
             mb_strtolower($kategori['nama']),
         ];
 
-        return $terkecil
+        return $rows
             ->groupBy($kategoriBaris)
             ->map(fn (Collection $items, $kategori) => [
                 'nama' => (string) $kategori,
                 'qty' => (int) $items->sum('qty'),
-                'berukuran' => $items->contains(fn ($row) => self::berukuran(
-                    (string) optional($barang->get($row->barang_id))->nama_barang,
-                    ! empty($row->barang_varian_id)
-                )),
+                'berukuran' => $berukuran($items),
             ])
             ->values()
             ->sort(fn (array $a, array $b) => $kunciUrut($a) <=> $kunciUrut($b))
             ->values()
-            ->map(fn (array $kategori, int $i) => ['no' => $i + 1] + $kategori)
             ->all();
+    }
+
+    /**
+     * Baris proyek srg menurut BARIS_SRG (yang tidak dipesan tidak muncul), lalu barang
+     * lain yang tidak cocok dengan baris mana pun, per kategori seperti proyek lain.
+     *
+     * @return list<array{nama: string, qty: int, berukuran: bool}>
+     */
+    private function barisSrg(Collection $rows, callable $namaBarang, callable $kategoriBaris, callable $berukuran): array
+    {
+        $tetap = [];
+        $lain = collect();
+        foreach ($rows as $row) {
+            $i = self::indeksBarisSrg($namaBarang($row), $kategoriBaris($row));
+            if ($i === null) {
+                $lain->push($row);
+            } else {
+                $tetap[$i][] = $row;
+            }
+        }
+        ksort($tetap);
+
+        $baris = [];
+        foreach ($tetap as $i => $items) {
+            $items = collect($items);
+            $baris[] = [
+                'nama' => self::BARIS_SRG[$i]['nama'],
+                'qty' => (int) $items->sum('qty'),
+                'berukuran' => $berukuran($items),
+            ];
+        }
+
+        return array_merge($baris, $this->perKategori($lain, $kategoriBaris, $berukuran));
+    }
+
+    private static function indeksBarisSrg(string $namaBarang, string $kategori): ?int
+    {
+        $rapikan = fn (string $teks): string => mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $teks)));
+        $namaBarang = $rapikan($namaBarang);
+        $kategori = $rapikan($kategori);
+
+        foreach (self::BARIS_SRG as $i => $baris) {
+            if (in_array($namaBarang, $baris['barang'] ?? [], true)) {
+                return $i;
+            }
+        }
+        foreach (self::BARIS_SRG as $i => $baris) {
+            if (in_array($kategori, $baris['kategori'] ?? [], true)) {
+                return $i;
+            }
+        }
+
+        return null;
     }
 }

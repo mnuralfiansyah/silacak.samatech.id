@@ -218,7 +218,7 @@ class StatusOrderRakitanKubarTest extends TestCase
         $this->actingAs($this->admin)->withSession($this->sesiProyek($this->kubar))
             ->get(route('reports.customer_order.export'))->assertOk();
         Excel::assertDownloaded('laporan_order_customer.xlsx', function ($export) {
-            $label = $export->query()->get()->mapWithKeys(fn ($order) => [$order->nama_customer => $export->map($order)[7]])->all();
+            $label = $export->query()->get()->mapWithKeys(fn ($order) => [$order->nama_customer => array_combine($export->headings(), $export->map($order))['Status']])->all();
             $this->assertSame(['KA ANTRIAN' => 'Antrian', 'KP PENGIRIMAN' => 'Pengiriman', 'KT TIBA' => 'Tiba di Sekolah', 'KS SELESAI' => 'Selesai'], $label);
 
             return true;
@@ -254,6 +254,82 @@ class StatusOrderRakitanKubarTest extends TestCase
         );
         // Angka kartu sama dengan laporan.
         $this->assertSame($this->halaman()->viewData('ringkasan'), $response->viewData('ringkasan'));
+    }
+
+    public function test_kartu_status_kubar_hanya_empat_tahap_dengan_nama_tahap_di_atas_angka(): void
+    {
+        $this->satuOrderPerTahap();
+        // Nama tahap lebih dulu, lalu jumlah siswa (1+2+3+4 = 10 siswa), lalu jumlah sekolah.
+        $isiKartu = [
+            'Antrian 1 siswa 1 sekolah Belum dikirim semua 10,0%',
+            'Pengiriman 2 siswa 1 sekolah SJ terverifikasi 20,0%',
+            'Tiba di Sekolah 3 siswa 1 sekolah SJ sudah diterima 30,0%',
+            'Selesai (dirakit) 4 siswa 1 sekolah Berita acara valid 40,0%',
+        ];
+
+        $dashboard = $this->actingAs($this->admin)->withSession($this->sesiProyek($this->kubar))
+            ->get(route('dashboard'))->assertOk()
+            ->assertViewMissing('kartuBast')
+            ->assertDontSee('Jumlah Siswa')
+            ->getContent();
+        $this->assertSame(
+            [['warna-menunggu', 'warna-sorting', 'warna-kirim', 'warna-selesai'], $isiKartu],
+            $this->kartuStatus($dashboard)
+        );
+
+        // Laporan Order Sekolah sama, juga saat tabel disaring ke satu tahap.
+        $this->assertSame(
+            [['warna-menunggu', 'warna-sorting', 'warna-kirim', 'warna-selesai'], $isiKartu],
+            $this->kartuStatus($this->halaman()->getContent())
+        );
+        $tiba = $this->halaman(['status' => 'proses_kirim'])->assertSee('aria-current="true"', false)->getContent();
+        $this->assertSame(
+            [['warna-menunggu redup', 'warna-sorting redup', 'warna-kirim aktif', 'warna-selesai redup'], $isiKartu],
+            $this->kartuStatus($tiba)
+        );
+        $this->assertMatchesRegularExpression('~<span class="judul"><i class="fas fa-check-circle mr-1"></i>Tiba di Sekolah</span>~', $tiba);
+    }
+
+    public function test_cetak_laporan_kubar_punya_kolom_selesai_di_excel_dan_pdf(): void
+    {
+        $this->satuOrderPerTahap();
+        $sesi = $this->sesiProyek($this->kubar);
+        // Selesai = berita acara divalidasi: seluruh qty order (20) untuk KS, nol untuk tahap lain.
+        $harapan = ['KA ANTRIAN' => 0, 'KP PENGIRIMAN' => 0, 'KT TIBA' => 0, 'KS SELESAI' => 20];
+
+        // Export Excel: Qty Selesai sesudah Qty Diterima Sekolah.
+        Excel::fake();
+        $this->actingAs($this->admin)->withSession($sesi)->get(route('reports.customer_order.export'))->assertOk();
+        Excel::assertDownloaded('laporan_order_customer.xlsx', function ($export) use ($harapan) {
+            $this->assertSame(['Nomor', 'Tanggal', 'Customer', 'Qty Order', 'Qty Dikirim', 'Qty Diterima Sekolah', 'Qty Selesai', 'Qty Belum Dikirim', 'Status'], $export->headings());
+            $selesai = $export->query()->get()->mapWithKeys(fn ($order) => [$order->nama_customer => array_combine($export->headings(), $export->map($order))['Qty Selesai']])->all();
+            $this->assertEquals($harapan, $selesai);
+
+            return true;
+        });
+
+        // Download semua Excel: sheet Ringkasan dan sheet sekolah.
+        $sheets = $this->bacaUnduhanXlsx($this->actingAs($this->admin)->withSession($sesi)->get(route('reports.customer_order.download_excel')));
+        $ringkasan = $sheets['Ringkasan'];
+        $judul = $ringkasan[3];
+        $this->assertSame(['No', 'Kab/Kota', 'Kecamatan', 'Sekolah', 'Siswa', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Selesai', 'Kurang', 'Status'], $judul);
+        $selesai = [];
+        foreach (array_slice($ringkasan, 4, 4) as $baris) {
+            $baris = array_combine($judul, $baris);
+            $selesai[$baris['Sekolah']] = $baris['Selesai'];
+        }
+        $this->assertEquals($harapan, $selesai);
+        $sheetSekolah = array_values($sheets)[1];
+        $this->assertSame(['No', 'Barang', 'Kategori', 'Order', 'Disortir', 'Dikirim', 'Diterima', 'Selesai', 'Kurang', 'Keterangan'], $sheetSekolah[6]);
+        $this->assertSame('← Ringkasan', $sheetSekolah[0][9]);
+
+        // Download semua PDF: kolom Selesai di ringkasan dan halaman sekolah, kotak SELESAI di halaman sekolah.
+        $teks = $this->teksPdf($this->actingAs($this->admin)->withSession($sesi)->get(route('reports.customer_order.download_pdf'))->assertOk()->getContent());
+        $this->assertStringContainsString("Siswa\nOrder\nDisortir\nDikirim\nDiterima\nSelesai\nKurang\nStatus", $teks);
+        $this->assertSame(4, substr_count($teks, "Barang\nKategori\nOrder\nDisortir\nDikirim\nDiterima\nSelesai\nKurang\nKeterangan"));
+        // Kotak di setiap halaman sekolah (baris teks utuh; nama sekolah uji juga memuat kata SELESAI).
+        $this->assertSame(4, preg_match_all('/^DITERIMA$/m', $teks));
+        $this->assertSame(4, preg_match_all('/^SELESAI$/m', $teks));
     }
 
     public function test_kartu_proyek_kubar_memakai_tahap_dan_progres_pengiriman(): void
@@ -512,6 +588,28 @@ class StatusOrderRakitanKubarTest extends TestCase
             ->withSession($this->sesiProyek($this->kubar))
             ->get(route('reports.customer_order', $query))
             ->assertOk();
+    }
+
+    /**
+     * Kelas warna dan teks setiap kartu status kubar. Kartu Jumlah Siswa dan BAST tidak ada,
+     * dan setiap kartu menaruh nama tahap di atas angka.
+     *
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function kartuStatus(string $html): array
+    {
+        $this->assertStringContainsString('class="row kartu-ringkasan kartu-judul-atas"', $html);
+        $this->assertStringContainsString('.kartu-judul-atas .kartu-status .judul', $html);
+        $this->assertStringNotContainsString('class="kartu-status warna-semua', $html);
+        $this->assertStringNotContainsString('class="kartu-status warna-bast', $html);
+        $this->assertStringNotContainsString('Diterima User', $html);
+
+        preg_match_all('~<a [^>]*class="kartu-status ([^"]*)"[^>]*>(.*?)</a>~s', $html, $kartu);
+        foreach ($kartu[2] as $isi) {
+            $this->assertMatchesRegularExpression('~^\s*<span class="atas">\s*<span class="judul">.*?</span>\s*<span class="ikon">.*?</span>\s*</span>\s*<span class="angka">~s', $isi);
+        }
+
+        return [$kartu[1], array_map(fn (string $isi) => trim(preg_replace('/\s+/', ' ', strip_tags($isi))), $kartu[2])];
     }
 
     private function namaSekolah($response): array

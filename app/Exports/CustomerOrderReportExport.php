@@ -19,11 +19,13 @@ class CustomerOrderReportExport implements FromQuery, WithHeadings, WithMapping,
 
     /**
      * @param  array<string, string>  $labelStatus  label tahap proyek (CustomerOrderReportStatusService::label())
+     * @param  bool  $rakitan  proyek rakitan (kubar): kolom Qty Selesai sesudah Qty Diterima Sekolah
      */
     public function __construct(
         private Builder $query,
         private array $statusPerOrder,
-        private array $labelStatus = CustomerOrderReportStatusService::LABEL
+        private array $labelStatus = CustomerOrderReportStatusService::LABEL,
+        private bool $rakitan = false
     ) {
     }
 
@@ -41,6 +43,7 @@ class CustomerOrderReportExport implements FromQuery, WithHeadings, WithMapping,
             'Qty Order',
             'Qty Dikirim',
             'Qty Diterima Sekolah',
+            ...($this->rakitan ? ['Qty Selesai'] : []),
             'Qty Belum Dikirim',
             'Status',
         ];
@@ -62,6 +65,8 @@ class CustomerOrderReportExport implements FromQuery, WithHeadings, WithMapping,
             $ordered,
             $shipped,
             $received,
+            // Rakitan: Selesai = berita acara divalidasi; seluruh qty order sekolah selesai dirakit.
+            ...($this->rakitan ? [$isCompleted ? $ordered : 0] : []),
             $pending,
             $this->labelStatus[$statusLaporan] ?? $order->status_order_label,
         ];

@@ -75,8 +75,98 @@ class CetakBastTest extends TestCase
         $this->assertSame([true, false, true, false, false, false, true, false], array_column($rincian['baris'], 'berukuran'));
         $this->assertSame(['Baju Seragam', 'Celana Seragam', 'Baju Olahraga', 'Dasi'], array_column($rincian['kiri'], 'nama'));
         $this->assertSame(['Tas Sekolah', 'Tas Spunbond', 'Sepatu', 'Alat Tulis Sekolah'], array_column($rincian['kanan'], 'nama'));
-        $this->assertSame(94, $rincian['total_pcs']);
-        $this->assertSame(8, $rincian['jumlah_kategori']);
+        $this->assertSame(94, $rincian['total']);
+        $this->assertSame('pcs', $rincian['satuan_total']);
+        $this->assertSame(8, $rincian['jumlah_baris']);
+        $this->assertSame('kategori', $rincian['sebutan_baris']);
+    }
+
+    public function test_srg_urutan_tetap_tas_dan_alat_tulis_dipecah_per_barang(): void
+    {
+        $order = $this->buatOrder('SDN Uji', $this->barangSrg(), $this->proyek('srg'));
+
+        $rincian = app(RincianBastService::class)->dariOrder($this->order($order));
+
+        // Penggaris dan rautan tidak dipesan: barisnya tidak ada.
+        $this->assertSame(
+            ['Rok', 'Baju', 'Celana', 'Tas Ransel', 'Goodie Bag', 'Sepatu', 'Buku Tulis', 'Pensil 2B', 'Pulpen'],
+            array_column($rincian['baris'], 'nama')
+        );
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 8, 9], array_column($rincian['baris'], 'no'));
+        $this->assertSame([4, 10, 6, 10, 10, 10, 10, 10, 8], array_column($rincian['baris'], 'qty'));
+        $this->assertSame([true, true, true, false, false, true, false, false, false], array_column($rincian['baris'], 'berukuran'));
+        $this->assertSame(['Rok', 'Baju', 'Celana', 'Tas Ransel', 'Goodie Bag'], array_column($rincian['kiri'], 'nama'));
+        $this->assertSame(['Sepatu', 'Buku Tulis', 'Pensil 2B', 'Pulpen'], array_column($rincian['kanan'], 'nama'));
+        $this->assertSame(78, $rincian['total']);
+        $this->assertSame('', $rincian['satuan_total']);
+        $this->assertSame(9, $rincian['jumlah_baris']);
+        $this->assertSame('jenis barang', $rincian['sebutan_baris']);
+        $this->assertTrue($rincian['periksa_status']);
+    }
+
+    public function test_srg_baris_yang_tidak_dipesan_hilang_dan_barang_lain_di_belakang(): void
+    {
+        $order = $this->buatOrder('SDN Uji', [
+            ['TOPI SD', 'Topi', 3],
+            ['SEPATU UK. 30', 'Sepatu', 5],
+            ['TAS SEKOLAH', 'Tas', 5],
+            ['TAS SPUNBOND', 'Tas', 2],
+            ['SPIDOL', 'Alat Tulis Sekolah', 4],
+            ['BAJU UK. 5', 'Baju', 5],
+        ], $this->proyek('srg'));
+
+        $rincian = app(RincianBastService::class)->dariOrder($this->order($order));
+
+        // Tidak pesan rok, celana, goodie bag, buku, dst.: barisnya tidak ada. Barang yang tidak
+        // dikenal tetap ikut, per kategori (urutan proyek lain), di belakang baris srg.
+        $this->assertSame(['Baju', 'Tas Ransel', 'Sepatu', 'Topi', 'Tas', 'Alat Tulis Sekolah'], array_column($rincian['baris'], 'nama'));
+        $this->assertSame([1, 2, 3, 4, 5, 6], array_column($rincian['baris'], 'no'));
+        $this->assertSame([5, 5, 5, 3, 2, 4], array_column($rincian['baris'], 'qty'));
+    }
+
+    public function test_proyek_selain_srg_tetap_per_kategori(): void
+    {
+        foreach ([null, $this->proyek('kubar')] as $proyekId) {
+            $order = $this->buatOrder('SDN Uji', $this->barangSrg(), $proyekId);
+
+            $rincian = app(RincianBastService::class)->dariOrder($this->order($order));
+
+            $this->assertSame(
+                ['Rok', 'Baju', 'Celana', 'Tas', 'Sepatu', 'Alat Tulis Sekolah'],
+                array_column($rincian['baris'], 'nama')
+            );
+            $this->assertSame([4, 10, 6, 20, 10, 28], array_column($rincian['baris'], 'qty'));
+            $this->assertSame(78, $rincian['total']);
+            $this->assertSame('pcs', $rincian['satuan_total']);
+            $this->assertSame('kategori', $rincian['sebutan_baris']);
+            $this->assertFalse($rincian['periksa_status']);
+        }
+    }
+
+    public function test_blade_srg_baris_jumlah_tanpa_pcs_dan_hasil_pemeriksaan_hanya_status(): void
+    {
+        $order = $this->buatOrder('SDN Uji', $this->barangSrg(), $this->proyek('srg'));
+        $co = $this->order($order);
+        $sj = new \App\Models\SuratJalanCustomer();
+        $sj->setRelation('customer', $co->customer);
+        $sj->setRelation('customerOrder', $co);
+
+        $html = view('outbound.surat_jalan_customers.cetak_berita_acara', ['sj' => $sj])->render();
+
+        $this->assertMatchesRegularExpression('/Jumlah seluruh barang: 78\s*\(9 jenis barang\)/', $html);
+        $this->assertStringNotContainsString('78 pcs', $html);
+        $this->assertMatchesRegularExpression('/>4\.<\/td>\s*<td class="item-name">Tas Ransel<\/td>\s*<td class="center">10<\/td>/', $html);
+        $this->assertMatchesRegularExpression('/>9\.<\/td>\s*<td class="item-name">Pulpen<\/td>\s*<td class="center">8<\/td>/', $html);
+        // Hasil Pemeriksaan hanya Status (Baik / Rusak): tanpa kolom Jumlah dan Ukuran.
+        $this->assertMatchesRegularExpression('/<th>Hasil Pemeriksaan<\/th>/', $html);
+        $this->assertSame(2, substr_count($html, '>Status</th>'));
+        $this->assertMatchesRegularExpression('/Rok<\/td>\s*<td class="center">4<\/td>\s*<td class="center cek">Baik \/ Rusak<\/td>\s*<td class="jarak">/', $html);
+        $this->assertSame(9, substr_count($html, '>Baik / Rusak</td>'));
+        $this->assertStringNotContainsString('Ukuran</th>', $html);
+        $this->assertStringNotContainsString('Sesuai', $html);
+        // Kolom kanan kosong di baris terakhir dan baris jumlah mengikuti jumlah kolom (4 per sisi).
+        $this->assertStringContainsString('<td class="kosong" colspan="4"></td>', $html);
+        $this->assertStringContainsString('<td colspan="9">', $html);
     }
 
     public function test_jumlah_kategori_ganjil_kolom_kiri_lebih_satu(): void
@@ -128,6 +218,11 @@ class CetakBastTest extends TestCase
         $this->assertMatchesRegularExpression('/Tas Sekolah<\/td>\s*<td class="center">1\.200<\/td>\s*<td class="center cek">Sesuai \/ Tidak Sesuai<\/td>\s*<td class="center cek">-<\/td>/', $html);
         $this->assertStringNotContainsString('Seragam Nasional beserta Atribut', $html);
         $this->assertStringNotContainsString('>Paket<', $html);
+        // Proyek selain srg: Hasil Pemeriksaan tetap Jumlah dan Ukuran.
+        $this->assertSame(2, substr_count($html, '>Ukuran</th>'));
+        $this->assertStringContainsString('<th colspan="2">Hasil Pemeriksaan</th>', $html);
+        $this->assertStringContainsString('<td colspan="11">', $html);
+        $this->assertStringNotContainsString('Baik / Rusak', $html);
     }
 
     public function test_tombol_cetak_bast_ada_di_aksi_order_sekolah(): void
@@ -222,8 +317,41 @@ class CetakBastTest extends TestCase
         return $data;
     }
 
+    /** Barang seperti di proyek srg (nama barang dan kategorinya), sengaja tidak urut. */
+    private function barangSrg(): array
+    {
+        return [
+            ['SEPATU UK. 30', 'Sepatu', 10],
+            ['TAS SEKOLAH', 'Tas', 10],
+            ['TAS TOTTEBAG', 'Tas', 10],
+            ['PULPEN', 'Alat Tulis Sekolah', 8],
+            ['BUKU TULIS', 'Alat Tulis Sekolah', 10],
+            ['PENSIL 2B', 'Alat Tulis Sekolah', 10],
+            ['CELANA UK. 5', 'Celana', 6],
+            ['BAJU UK. 5', 'Baju', 10],
+            ['ROK UK. 5', 'Rok', 4],
+        ];
+    }
+
+    private function proyek(string $kode): int
+    {
+        return DB::table('proyeks')->where('kode', $kode)->value('id')
+            ?? DB::table('proyeks')->insertGetId([
+                'kode' => $kode,
+                'nama_aplikasi' => strtoupper($kode),
+                'tanggal_mulai' => '2026-11-30',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+    }
+
+    private function order(array $order): CustomerOrder
+    {
+        return CustomerOrder::withoutGlobalScope('proyek')->with(['customer', 'barangs'])->findOrFail($order['order_id']);
+    }
+
     /** @param  list<array{0: string, 1: string, 2: int}>  $baris  [nama barang, kategori, qty] */
-    private function buatOrder(string $namaSekolah, array $baris): array
+    private function buatOrder(string $namaSekolah, array $baris, ?int $proyekId = null): array
     {
         $customerId = DB::table('customers')->insertGetId([
             'nama_customer' => $namaSekolah,
@@ -234,6 +362,7 @@ class CetakBastTest extends TestCase
             'customer_id' => $customerId,
             'nama' => $namaSekolah,
             'order_id' => DB::table('customer_orders')->insertGetId([
+                'proyek_id' => $proyekId,
                 'nomor' => 'CO0001',
                 'tanggal' => '2026-09-01',
                 'customer_id' => $customerId,
